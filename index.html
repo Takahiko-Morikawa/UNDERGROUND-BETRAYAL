@@ -1,0 +1,2916 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>UNDERGROUND BETRAYAL - 地下シェルター人狼</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg-dark: #0a0b0d;
+    --concrete-dark: #121417;
+    --concrete-wall: #22272e;
+    --neon-green: #00ff66;
+    --neon-green-dim: #008833;
+    --alert-red: #ff2a2a;
+    --warn-amber: #ffaa00;
+    --cyan-holo: #00e5ff;
+    --text-main: #e0f7e9;
+    --text-dim: #7a9985;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'DotGothic16', 'Share Tech Mono', monospace;
+    overflow: hidden;
+  }
+
+  /* CRT Scanline & Vignette Effect */
+  .crt-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
+                radial-gradient(circle, rgba(0,0,0,0) 65%, rgba(0,0,0,0.65) 100%);
+    background-size: 100% 3px, 100% 100%;
+  }
+
+  /* Retro Megaten-style Double Border Window */
+  .retro-window {
+    background-color: rgba(10, 14, 12, 0.95);
+    border: 2px solid var(--neon-green);
+    box-shadow: inset 0 0 0 2px #0a0e0c, inset 0 0 0 4px var(--neon-green-dim), 0 0 15px rgba(0, 255, 102, 0.2);
+    padding: 12px;
+    position: relative;
+  }
+
+  .retro-window.alert-mode {
+    border-color: var(--alert-red);
+    box-shadow: inset 0 0 0 2px #0a0e0c, inset 0 0 0 4px #881111, 0 0 20px rgba(255, 42, 42, 0.4);
+  }
+
+  .retro-btn {
+    background: #0d1a12;
+    color: var(--neon-green);
+    border: 2px solid var(--neon-green);
+    padding: 8px 14px;
+    font-family: 'DotGothic16', monospace;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.1s;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .retro-btn:hover:not(:disabled) {
+    background: var(--neon-green);
+    color: #050806;
+    box-shadow: 0 0 10px var(--neon-green);
+  }
+
+  .retro-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .retro-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    border-color: #44554a;
+    color: #55665b;
+  }
+
+  .retro-btn.danger {
+    border-color: var(--alert-red);
+    color: var(--alert-red);
+    background: #1f0a0a;
+  }
+
+  .retro-btn.danger:hover:not(:disabled) {
+    background: var(--alert-red);
+    color: #fff;
+    box-shadow: 0 0 12px var(--alert-red);
+  }
+
+  .retro-btn.warn {
+    border-color: var(--warn-amber);
+    color: var(--warn-amber);
+    background: #1f1708;
+  }
+
+  .retro-btn.warn:hover:not(:disabled) {
+    background: var(--warn-amber);
+    color: #000;
+  }
+
+  /* Screen Management */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    z-index: 10;
+  }
+  .screen.active {
+    display: flex;
+  }
+
+  /* Title Screen */
+  #title-screen {
+    background: radial-gradient(circle at center, #14221a 0%, #070908 100%);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .title-glitch {
+    font-size: clamp(28px, 6vw, 56px);
+    color: var(--neon-green);
+    text-shadow: 2px 0 var(--alert-red), -2px 0 var(--cyan-holo), 0 0 20px rgba(0,255,102,0.5);
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+    animation: pulseGlow 3s infinite alternate;
+  }
+
+  @keyframes pulseGlow {
+    0% { text-shadow: 2px 0 var(--alert-red), -2px 0 var(--cyan-holo), 0 0 12px rgba(0,255,102,0.4); }
+    100% { text-shadow: -2px 0 var(--alert-red), 2px 0 var(--cyan-holo), 0 0 25px rgba(0,255,102,0.8); }
+  }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin-bottom: 24px;
+    letter-spacing: 2px;
+  }
+
+  /* Game Canvas & HUD */
+  #game-screen {
+    background: #050607;
+  }
+
+  #game-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  #hud-top {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  #hud-top > * {
+    pointer-events: auto;
+  }
+
+  .task-bar-box {
+    min-width: 210px;
+    max-width: 320px;
+    flex: 1;
+    padding: 8px 10px;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 14px;
+    background: #08120c;
+    border: 1px solid var(--neon-green-dim);
+    margin-top: 4px;
+    position: relative;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--neon-green),
+      var(--neon-green) 8px,
+      #00cc52 8px,
+      #00cc52 10px
+    );
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  #sabotage-banner {
+    position: fixed;
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    padding: 6px 16px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #fff;
+    background: rgba(180, 15, 15, 0.92);
+    border: 2px solid #ff6666;
+    animation: blinkAlert 0.7s infinite alternate;
+    display: none;
+    white-space: nowrap;
+  }
+
+  @keyframes blinkAlert {
+    from { opacity: 0.75; box-shadow: 0 0 8px var(--alert-red); }
+    to { opacity: 1; box-shadow: 0 0 22px var(--alert-red); }
+  }
+
+  /* Touch Virtual Joystick & Action Buttons */
+  #joystick-zone {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: 48%;
+    height: 55%;
+    z-index: 18;
+  }
+
+  #joystick-base {
+    position: absolute;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 2px dashed rgba(0, 255, 102, 0.45);
+    background: rgba(0, 255, 102, 0.06);
+    display: none;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  #joystick-stick {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 2px solid var(--neon-green);
+    background: rgba(0, 255, 102, 0.3);
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  #action-pad {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(84px, 102px));
+    gap: 8px;
+    z-index: 20;
+  }
+
+  .action-btn {
+    height: 56px;
+    font-size: 13px;
+    flex-direction: column;
+    padding: 4px;
+    line-height: 1.15;
+    border-radius: 4px;
+  }
+
+  .action-btn span.key-hint {
+    font-size: 10px;
+    opacity: 0.75;
+  }
+
+  .flash-report {
+    animation: reportPulse 0.45s infinite alternate !important;
+  }
+
+  @keyframes reportPulse {
+    from { background: #4a0a0a; box-shadow: 0 0 6px var(--alert-red); }
+    to { background: var(--alert-red); color: #fff; box-shadow: 0 0 20px var(--alert-red); }
+  }
+
+  /* Modals (Minigames, Security Cam, Sabotage Menu, API Settings) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 14px;
+  }
+
+  .modal-backdrop.active {
+    display: flex;
+  }
+
+  .modal-box {
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  /* Meeting Screen */
+  #meeting-screen {
+    background: rgba(8, 10, 12, 0.97);
+    z-index: 60;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .meeting-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+  }
+
+  .meeting-body {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  @media (max-width: 760px) {
+    .meeting-body {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }
+  }
+
+  .suspect-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 6px;
+    overflow-y: auto;
+    align-content: start;
+  }
+
+  .suspect-card {
+    border: 1px solid var(--neon-green-dim);
+    background: #0d1310;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+  }
+
+  .suspect-card.dead {
+    opacity: 0.45;
+    border-color: #552222;
+    background: #140b0b;
+  }
+
+  .suspect-card.voted-target {
+    border: 2px solid var(--warn-amber);
+    box-shadow: 0 0 10px rgba(255, 170, 0, 0.35);
+  }
+
+  .chat-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 6px;
+  }
+
+  #chat-log {
+    flex: 1;
+    overflow-y: auto;
+    border: 1px solid var(--neon-green-dim);
+    background: #060907;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .chat-msg {
+    border-left: 3px solid var(--neon-green);
+    padding-left: 8px;
+    line-height: 1.4;
+  }
+
+  .chat-msg.system {
+    border-left-color: var(--alert-red);
+    color: #ff9999;
+    background: rgba(255, 42, 42, 0.08);
+    padding: 4px 8px;
+  }
+
+  .quick-chat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .quick-btn {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+
+  input[type="text"], input[type="password"], select {
+    background: #060a08;
+    border: 1px solid var(--neon-green);
+    color: var(--neon-green);
+    font-family: 'DotGothic16', monospace;
+    padding: 6px 8px;
+    font-size: 14px;
+    outline: none;
+  }
+
+  /* Toast Notification */
+  #toast-msg {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10, 18, 14, 0.95);
+    border: 1px solid var(--neon-green);
+    color: var(--neon-green);
+    padding: 8px 16px;
+    font-size: 14px;
+    z-index: 80;
+    display: none;
+    pointer-events: none;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="crt-overlay"></div>
+<div id="toast-msg"></div>
+
+<!-- ==================== 1. TITLE SCREEN ==================== -->
+<div id="title-screen" class="screen active">
+  <div class="retro-window" style="max-width: 560px; width: 100%; padding: 24px 18px;">
+    <div style="font-size: 12px; color: var(--alert-red); letter-spacing: 2px; margin-bottom: 6px;">
+      [ SHELTER-09 // OCCULT CYBERNETIC PROTOCOL ]
+    </div>
+    <h1 class="title-glitch">UNDERGROUND<br>BETRAYAL</h1>
+    <div class="subtitle">地下シェルター人狼サバイバル</div>
+
+    <div style="text-align: left; font-size: 13px; color: var(--text-dim); background: #070b09; border: 1px solid #1e3326; padding: 10px; margin-bottom: 16px; line-height: 1.5;">
+      封鎖された地下シェルター第9区画。7名の生存者の中に<span style="color:var(--alert-red);">2体の『憑依者』</span>が紛れ込んだ。<br>
+      ・<span style="color:var(--neon-green);">生存者</span>：全タスクの完了、または会議での憑依者全員の追放で勝利。<br>
+      ・<span style="color:var(--alert-red);">憑依者</span>：妨害工作と襲撃で生存者を同数以下まで減らせば勝利。
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 14px; align-items: center;">
+      <label style="font-size: 13px;">陣営希望:
+        <select id="role-pref">
+          <option value="random">ランダム (標準)</option>
+          <option value="survivor">生存者 (調査側)</option>
+          <option value="impostor">憑依者 (襲撃側)</option>
+        </select>
+      </label>
+      <button class="retro-btn" id="btn-open-api">⚙ API設定 (<span id="ai-mode-label">スタンドアロンAI</span>)</button>
+      <button class="retro-btn" id="btn-mute-title">🔊 音声ON</button>
+    </div>
+
+    <button class="retro-btn" id="btn-start-game" style="width: 100%; font-size: 20px; padding: 14px; font-weight: bold;">
+      ▶ シェルターへ降下する (GAME START)
+    </button>
+  </div>
+</div>
+
+<!-- ==================== 2. MAIN GAME SCREEN ==================== -->
+<div id="game-screen" class="screen">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud-top">
+    <div class="retro-window task-bar-box">
+      <div style="display:flex; justify-content:space-between; font-size:12px;">
+        <span id="hud-role-badge" style="font-weight:bold; color:var(--neon-green);">陣営: 生存者</span>
+        <span id="hud-room-name" style="color:var(--cyan-holo);">中央ターミナル</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:11px; margin-top:3px;">
+        <span>全体タスク進捗</span>
+        <span id="hud-task-pct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="hud-task-fill"></div>
+      </div>
+      <div id="hud-my-tasks" style="font-size:11px; color:var(--text-dim); margin-top:4px; line-height:1.3;"></div>
+    </div>
+
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="retro-btn" id="btn-toggle-map" style="padding:8px 10px; font-size:13px;">🗺 マップ [M]</button>
+      <button class="retro-btn" id="btn-mute-hud" style="padding:8px 10px; font-size:13px;">🔊</button>
+    </div>
+  </div>
+
+  <!-- Sabotage Warning Banner -->
+  <div id="sabotage-banner">⚠ 緊急警報発生！</div>
+
+  <!-- Virtual Joystick (Touch) -->
+  <div id="joystick-zone">
+    <div id="joystick-base">
+      <div id="joystick-stick"></div>
+    </div>
+  </div>
+
+  <!-- Action Buttons (Mobile & PC clickable) -->
+  <div id="action-pad">
+    <button class="retro-btn action-btn" id="btn-act-use" disabled>
+      <span>調査 / 修理</span>
+      <span class="key-hint">[E / Space]</span>
+    </button>
+    <button class="retro-btn danger action-btn" id="btn-act-report" disabled>
+      <span>発見 (通報)</span>
+      <span class="key-hint">[R]</span>
+    </button>
+    <button class="retro-btn danger action-btn" id="btn-act-kill" style="display:none;" disabled>
+      <span id="lbl-kill">襲撃</span>
+      <span class="key-hint">[Q]</span>
+    </button>
+    <button class="retro-btn warn action-btn" id="btn-act-sabotage" style="display:none;">
+      <span id="lbl-sabotage">妨害工作</span>
+      <span class="key-hint">[F]</span>
+    </button>
+    <button class="retro-btn action-btn" id="btn-act-vent" style="display:none; grid-column: span 2;" disabled>
+      <span id="lbl-vent">ダクト移動</span>
+      <span class="key-hint">[V]</span>
+    </button>
+  </div>
+</div>
+
+<!-- ==================== 3. EMERGENCY MEETING SCREEN ==================== -->
+<div id="meeting-screen" class="screen">
+  <div class="retro-window alert-mode meeting-header">
+    <div>
+      <span style="color:var(--alert-red); font-weight:bold; font-size:16px;">🚨 緊急対策会議</span>
+      <span id="meeting-reason" style="font-size:13px; margin-left:8px; color:#ffcccc;"></span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span id="meeting-timer" style="font-size:16px; color:var(--warn-amber); font-weight:bold;">議論中</span>
+      <button class="retro-btn warn" id="btn-skip-vote" style="padding:4px 10px; font-size:13px;">スキップ投票</button>
+    </div>
+  </div>
+
+  <div class="meeting-body">
+    <!-- Left: Player Cards & Voting -->
+    <div class="retro-window" style="display:flex; flex-direction:column; min-height:0;">
+      <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px; display:flex; justify-content:space-between;">
+        <span>生存者リスト (タップで投票)</span>
+        <span id="vote-status-text" style="color:var(--neon-green);"></span>
+      </div>
+      <div class="suspect-grid" id="suspect-grid"></div>
+    </div>
+
+    <!-- Right: Discussion Log & Quick Chat -->
+    <div class="retro-window chat-panel">
+      <div style="font-size:12px; color:var(--neon-green); display:flex; justify-content:space-between;">
+        <span>シェルター内通信ログ</span>
+        <span id="ai-thinking-indicator" style="color:var(--cyan-holo); display:none;">AI思考中...</span>
+      </div>
+      <div id="chat-log"></div>
+
+      <!-- Quick Chat Helpers -->
+      <div id="player-chat-controls">
+        <div class="quick-chat-row" style="margin-bottom:4px;">
+          <select id="qc-target" style="font-size:12px; padding:3px 6px;"></select>
+          <button class="retro-btn quick-btn" data-qc="suspect">が怪しい</button>
+          <button class="retro-btn quick-btn" data-qc="where">どこにいた？</button>
+          <button class="retro-btn quick-btn" data-qc="vouch">と一緒だった</button>
+          <button class="retro-btn quick-btn" data-qc="skip">スキップしよう</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="chat-input" placeholder="発言を入力 (例: 動力炉でタスクをしていました)" style="flex:1;" maxlength="80">
+          <button class="retro-btn" id="btn-send-chat">送信</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 4. EJECTION / RESULT SCREEN ==================== -->
+<div id="cutscene-screen" class="screen" style="background:#030405; align-items:center; justify-content:center; padding:20px; text-align:center; z-index:70;">
+  <div class="retro-window" id="cutscene-box" style="max-width:540px; width:100%; padding:24px;">
+    <h2 id="cutscene-title" style="font-size:26px; margin-top:0;"></h2>
+    <div id="cutscene-body" style="font-size:15px; line-height:1.7; margin:16px 0;"></div>
+    <div id="cutscene-roster" style="text-align:left; font-size:13px; background:#080c0a; border:1px solid #243b2d; padding:10px; margin-bottom:16px; display:none;"></div>
+    <button class="retro-btn" id="btn-cutscene-next" style="width:100%; font-size:16px;">続行</button>
+  </div>
+</div>
+
+<!-- ==================== 5. MODALS (API / TASKS / CAMS / SABOTAGE / MAP) ==================== -->
+<!-- API Settings Modal -->
+<div class="modal-backdrop" id="modal-api">
+  <div class="retro-window modal-box">
+    <h3 style="margin-top:0; color:var(--neon-green);">⚙ AIエンジン設定 (Gemini API)</h3>
+    <p style="font-size:13px; color:var(--text-dim); line-height:1.5;">
+      APIキー未入力時は<span style="color:var(--neon-green);">スタンドアロンAIモード</span>（内蔵思考ルーチン）で即座に動作します。<br>
+      Gemini APIキーを設定すると、AIキャラクターが視覚ログや性格に基づき<strong>生成AI（gemini-2.5-flash）</strong>で自由な推理・弁明・嘘を生成します。キーはブラウザのlocalStorageのみに保存されます。
+    </p>
+    <div style="margin:12px 0;">
+      <label style="font-size:12px; display:block; margin-bottom:4px;">Gemini API Key:</label>
+      <input type="password" id="input-api-key" placeholder="AIzaSy..." style="width:100%;">
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="retro-btn danger" id="btn-clear-api">キー削除</button>
+      <button class="retro-btn" id="btn-save-api">保存して閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Task / Sabotage / Camera Modal -->
+<div class="modal-backdrop" id="modal-task">
+  <div class="retro-window modal-box" id="task-modal-content">
+    <!-- Dynamically injected mini-game UI -->
+  </div>
+</div>
+
+<!-- Sabotage Menu Modal (Impostor) -->
+<div class="modal-backdrop" id="modal-sabotage">
+  <div class="retro-window alert-mode modal-box">
+    <h3 style="margin-top:0; color:var(--alert-red);">☣ 妨害工作プロトコル選択</h3>
+    <p style="font-size:13px; color:var(--text-dim);">実行するシステム障害を選択してください（クールダウン共通35秒）。</p>
+    <div style="display:flex; flex-direction:column; gap:10px; margin:14px 0;">
+      <button class="retro-btn warn" id="btn-sab-blackout" style="flex-direction:column; align-items:flex-start; padding:12px;">
+        <span style="font-weight:bold; font-size:15px;">⚡ 照明系統ダウン (停電)</span>
+        <span style="font-size:12px; opacity:0.85;">生存者の視界を35%に制限。第1動力炉または物資保管庫のブレーカー復旧まで継続。</span>
+      </button>
+      <button class="retro-btn danger" id="btn-sab-meltdown" style="flex-direction:column; align-items:flex-start; padding:12px;">
+        <span style="font-weight:bold; font-size:15px;">☢ 炉心暴走 (タイムリミット40秒)</span>
+        <span style="font-size:12px; opacity:0.85;">40秒以内に第1動力炉の制御端末で安定化コードを入力しないと憑依者の即座勝利。</span>
+      </button>
+    </div>
+    <button class="retro-btn" id="btn-close-sabotage" style="width:100%;">キャンセル</button>
+  </div>
+</div>
+
+<!-- Minimap Modal -->
+<div class="modal-backdrop" id="modal-map">
+  <div class="retro-window modal-box" style="max-width:600px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 style="margin:0; color:var(--neon-green);">🗺 シェルター第9区画 全体見取り図</h3>
+      <button class="retro-btn" id="btn-close-map" style="padding:4px 10px;">閉じる [M]</button>
+    </div>
+    <canvas id="minimap-canvas" width="560" height="400" style="width:100%; height:auto; border:1px solid var(--neon-green-dim); background:#070a08;"></canvas>
+    <div style="font-size:12px; color:var(--text-dim); margin-top:6px; display:flex; justify-content:space-between;">
+      <span>● 緑: 現在地 / ▲ 黄: 未完了タスク</span>
+      <span id="map-vent-legend" style="color:var(--alert-red); display:none;">■ 赤枠: ダクト接続部屋</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * UNDERGROUND BETRAYAL - COMPLETE SINGLE-FILE GAME ENGINE
+ * Retro 90s Occult Cyberpunk Social Deduction Action Game
+ * ============================================================================
+ */
+
+// -------------------- 1. WEB AUDIO SYNTHESIZER (90s FM/Square SFX) --------------------
+class RetroSound {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.stepTimer = 0;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  playTone(freq, type, duration, vol = 0.12, slideTo = null, delay = 0) {
+    if (this.muted) return;
+    try {
+      this.init();
+      const t = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+      }
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + duration);
+    } catch (e) {}
+  }
+
+  step() {
+    this.playTone(110 + Math.random() * 25, 'triangle', 0.05, 0.05, 60);
+  }
+
+  beep() {
+    this.playTone(880, 'square', 0.08, 0.08);
+    this.playTone(1320, 'square', 0.1, 0.08, null, 0.07);
+  }
+
+  taskComplete() {
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((n, i) => this.playTone(n, 'square', 0.14, 0.1, null, i * 0.08));
+  }
+
+  kill() {
+    this.playTone(180, 'sawtooth', 0.25, 0.2, 42);
+    this.playTone(95, 'square', 0.3, 0.18, 30, 0.05);
+  }
+
+  vent() {
+    this.playTone(240, 'triangle', 0.18, 0.12, 90);
+  }
+
+  alarm() {
+    for (let i = 0; i < 3; i++) {
+      this.playTone(740, 'sawtooth', 0.22, 0.14, 520, i * 0.35);
+    }
+  }
+
+  eject() {
+    this.playTone(300, 'sawtooth', 0.5, 0.16, 55);
+  }
+}
+
+const sfx = new RetroSound();
+
+// -------------------- 2. MAP & FACILITY DEFINITIONS (9 ROOMS + CORRIDORS) --------------------
+const MAP_W = 2400;
+const MAP_H = 1750;
+
+// 9 Connected Rooms
+const ROOMS = [
+  { id: 'central', name: '中央ターミナル', x: 960, y: 680, w: 480, h: 360, color: '#16201b' },
+  { id: 'reactor', name: '第1動力炉', x: 160, y: 140, w: 460, h: 360, color: '#1c1816', vent: true },
+  { id: 'biolab', name: '生体実験室', x: 980, y: 120, w: 440, h: 320, color: '#141f1e' },
+  { id: 'security', name: '監視制御室', x: 1760, y: 160, w: 420, h: 320, color: '#151b22' },
+  { id: 'comms', name: '通信・解析室', x: 180, y: 680, w: 420, h: 340, color: '#161b20' },
+  { id: 'water', name: '地下貯水・浄化槽', x: 1780, y: 680, w: 440, h: 340, color: '#131d21' },
+  { id: 'storage', name: '物資保管庫', x: 200, y: 1240, w: 440, h: 340, color: '#1b1a16', vent: true },
+  { id: 'medbay', name: '医務・隔離室', x: 980, y: 1260, w: 440, h: 340, color: '#14211a' },
+  { id: 'sealed', name: '最深部・封印区画', x: 1760, y: 1240, w: 440, h: 360, color: '#211418', vent: true }
+];
+
+// Walkable Corridors linking the 9 rooms
+const CORRIDORS = [
+  // Top horizontal (Reactor <-> Biolab <-> Security)
+  { id: 'corr_top_l', name: '北西連絡通路', x: 620, y: 260, w: 360, h: 110 },
+  { id: 'corr_top_r', name: '北東連絡通路', x: 1420, y: 260, w: 340, h: 110 },
+  // Middle horizontal (Comms <-> Central <-> Water)
+  { id: 'corr_mid_l', name: '西側主通路', x: 600, y: 800, w: 360, h: 120 },
+  { id: 'corr_mid_r', name: '東側主通路', x: 1440, y: 800, w: 340, h: 120 },
+  // Bottom horizontal (Storage <-> Medbay <-> Sealed)
+  { id: 'corr_bot_l', name: '南西連絡通路', x: 640, y: 1360, w: 340, h: 110 },
+  { id: 'corr_bot_r', name: '南東連絡通路', x: 1420, y: 1360, w: 340, h: 110 },
+  // Vertical links
+  { id: 'corr_v_nw', name: '西側縦通路・北', x: 330, y: 500, w: 110, h: 180 },
+  { id: 'corr_v_sw', name: '西側縦通路・南', x: 330, y: 1020, w: 110, h: 220 },
+  { id: 'corr_v_nc', name: '中央北通路', x: 1140, y: 440, w: 120, h: 240 },
+  { id: 'corr_v_sc', name: '中央南通路', x: 1140, y: 1040, w: 120, h: 220 },
+  { id: 'corr_v_ne', name: '東側縦通路・北', x: 1930, y: 480, w: 110, h: 200 },
+  { id: 'corr_v_se', name: '東側縦通路・南', x: 1930, y: 1020, w: 110, h: 220 }
+];
+
+const ALL_WALKABLE = [...ROOMS, ...CORRIDORS];
+
+// Interactive Devices, Tasks, Cameras, Vents
+const INTERACTABLES = [
+  { id: 'emergency_btn', type: 'emergency', roomId: 'central', name: '緊急招集端末', x: 1200, y: 860, color: '#ff2a2a' },
+  { id: 'security_cam', type: 'camera', roomId: 'security', name: '監視カメラ制御盤', x: 1970, y: 240, color: '#00e5ff' },
+  // Tasks
+  { id: 'task_reactor', type: 'task', taskType: 'frequency', roomId: 'reactor', name: '動力炉周波数調整', x: 260, y: 240, color: '#00ff66' },
+  { id: 'task_biolab', type: 'task', taskType: 'memory', roomId: 'biolab', name: '生体パターン照合', x: 1200, y: 200, color: '#00ff66' },
+  { id: 'task_comms', type: 'task', taskType: 'cipher', roomId: 'comms', name: '暗号通信復号化', x: 270, y: 780, color: '#00ff66' },
+  { id: 'task_water', type: 'task', taskType: 'filter', roomId: 'water', name: '浄化槽フィルター交換', x: 2080, y: 840, color: '#00ff66' },
+  { id: 'task_storage', type: 'task', taskType: 'checklist', roomId: 'storage', name: '備蓄物資リスト検品', x: 300, y: 1480, color: '#00ff66' },
+  { id: 'task_medbay', type: 'task', taskType: 'vital', roomId: 'medbay', name: '生体バイタルスキャン(確定白)', x: 1200, y: 1440, color: '#00e5ff', visual: true },
+  { id: 'task_sealed', type: 'task', taskType: 'wiring', roomId: 'sealed', name: '封印結界ケーブル接続', x: 2080, y: 1420, color: '#00ff66' },
+  // Sabotage Fix Terminals
+  { id: 'fix_blackout_1', type: 'sabotage_fix', sabType: 'blackout', roomId: 'reactor', name: '主電源ブレーカー復旧', x: 520, y: 220, color: '#ffaa00' },
+  { id: 'fix_blackout_2', type: 'sabotage_fix', sabType: 'blackout', roomId: 'storage', name: '予備電源ブレーカー復旧', x: 540, y: 1320, color: '#ffaa00' },
+  { id: 'fix_meltdown', type: 'sabotage_fix', sabType: 'meltdown', roomId: 'reactor', name: '炉心暴走緊急停止装置', x: 380, y: 420, color: '#ff2a2a' },
+  // Vents (Impostor only)
+  { id: 'vent_reactor', type: 'vent', roomId: 'reactor', name: 'ダクトA (第1動力炉)', x: 220, y: 430, color: '#ff4444' },
+  { id: 'vent_storage', type: 'vent', roomId: 'storage', name: 'ダクトB (物資保管庫)', x: 260, y: 1300, color: '#ff4444' },
+  { id: 'vent_sealed', type: 'vent', roomId: 'sealed', name: 'ダクトC (最深部・封印区画)', x: 1840, y: 1520, color: '#ff4444' }
+];
+
+const SECURITY_CAMERAS = [
+  { name: 'CAM-01: 中央北通路 (実験室前)', x: 1200, y: 550 },
+  { name: 'CAM-02: 中央ターミナル西口', x: 860, y: 860 },
+  { name: 'CAM-03: 南西通路 (保管庫・医務室)', x: 780, y: 1415 }
+];
+
+// -------------------- 3. CHARACTER & PERSONA DEFINITIONS --------------------
+const CHARACTER_TEMPLATES = [
+  {
+    id: 'p0', name: 'あなた (調査員)', color: '#00ff66', visor: '#ffffff',
+    persona: 'プレイヤー本人', style: '標準',
+    isHuman: true
+  },
+  {
+    id: 'p1', name: 'キリシマ', color: '#4da6ff', visor: '#cce6ff',
+    persona: '冷静な元研究者',
+    style: '敬語・論理的。時刻や場所の整合性を重視する。',
+    speedMult: 1.0, groupBias: 0.2, suspicionGain: 1.1,
+    phrases: {
+      report: '冷静に状況を整理しましょう。{loc}で{victim}の遺体を発見しました。',
+      sight: '私の記録では、直前に{target}を{loc}付近で確認しています。',
+      accuse: '動線と証言に矛盾があります。{target}さんが最も疑わしいと考えます。',
+      defend: '私はタスク処理のため移動していました。無実を証明できます。',
+      impostorLie: '私は{loc}で解析作業をしていました。{target}さんの動きこそ不自然では？',
+      skip: '現時点では確証が不足しています。一度スキップして様子を見ませんか。'
+    }
+  },
+  {
+    id: 'p2', name: 'クロサキ', color: '#b366ff', visor: '#f0d9ff',
+    persona: '疑り深いオカルトマニア',
+    style: '芝居がかった口調。単独行動が多く、すぐに他人を疑う。',
+    speedMult: 1.05, groupBias: -0.5, suspicionGain: 1.45,
+    phrases: {
+      report: 'ククク…やはり呪いは始まったか！{loc}で{victim}が冷たくなっていたぞ！',
+      sight: '闇の気配を追っていたら、{loc}で{target}の姿を見たのだ…！',
+      accuse: '憑依者の波動を感じる…間違いなく{target}だ！追放すべきだ！',
+      defend: 'フン、私を疑うとは滑稽だな。私は深淵の謎を調べていただけだ。',
+      impostorLie: '私は封印の気配を探っていただけだ。むしろ{target}が闇に飲まれているぞ！',
+      skip: 'まだ儀式は途中だ…今回は見送るとしよう。'
+    }
+  },
+  {
+    id: 'p3', name: 'タケダ', color: '#ff9933', visor: '#ffe6cc',
+    persona: '慎重派の元自衛官',
+    style: '硬派で実直。他者と同行しやすく、同行者のアリバイを庇う。',
+    speedMult: 0.95, groupBias: 0.7, suspicionGain: 0.9,
+    phrases: {
+      report: '緊急事態だ！{loc}にて{victim}の死亡を確認した！全員警戒しろ！',
+      sight: '哨戒中、{loc}で{target}とすれ違った。異常はなかったように見えたが…。',
+      accuse: '状況証拠が揃っている。{target}を拘束・追放するべきだ！',
+      defend: '自分は規律通りに任務を遂行していただけだ。後ろめたい点はない！',
+      impostorLie: '自分は{loc}周辺の警戒にあたっていた。{target}の行動が不審だ！',
+      skip: '誤射は避けたい。情報が揃うまで保留（スキップ）を提案する。'
+    }
+  },
+  {
+    id: 'p4', name: 'ユウト', color: '#ffff4d', visor: '#ffffff',
+    persona: 'お調子者のフリーター',
+    style: '軽いタメ口。感情的で焦りやすく、憑依者になるとボロが出やすい。',
+    speedMult: 1.08, groupBias: 0.1, suspicionGain: 1.2,
+    phrases: {
+      report: 'うわあああ！マジかよ！{loc}で{victim}が倒れてるんだけど！！',
+      sight: 'えーっと、さっき{loc}らへんで{target}見た気がするんだよなー。',
+      accuse: '絶対{target}だって！なんか目が泳いでるしマジ怪しいって！',
+      defend: 'ちょ、俺じゃないって！マジでタスクやってただけだから信じてよ！',
+      impostorLie: 'あー、俺ずっと{loc}にいたし！てか{target}が一番怪しくね！？',
+      skip: 'わかんねーよ！とりあえず今回はスキップにしとこうぜ！'
+    }
+  },
+  {
+    id: 'p5', name: 'ジン', color: '#8c9ba5', visor: '#ff4d4d',
+    persona: '無口な傭兵',
+    style: '極端に短文。無駄口を叩かず、黙々とタスクをこなす。',
+    speedMult: 1.1, groupBias: -0.3, suspicionGain: 1.0,
+    phrases: {
+      report: '……{loc}。{victim}がやられた。',
+      sight: '……{loc}で{target}を見た。それだけだ。',
+      accuse: '……{target}が怪しい。消すべきだ。',
+      defend: '……俺ではない。タスクをしていた。',
+      impostorLie: '……{loc}にいた。{target}の方が不審だ。',
+      skip: '……情報不足。スキップ。'
+    }
+  },
+  {
+    id: 'p6', name: 'ミサキ', color: '#ff66b2', visor: '#ffe6f2',
+    persona: '献身的な衛生兵',
+    style: '丁寧で優しい口調。医務室や中央付近を巡回し、仲間を気遣う。',
+    speedMult: 0.98, groupBias: 0.4, suspicionGain: 0.95,
+    phrases: {
+      report: 'そんな…ひどい！{loc}で{victim}さんが亡くなっています…！',
+      sight: '見回りの途中、{loc}で{target}さんをお見かけしました。',
+      accuse: '悲しいですが…これ以上犠牲を出さないためにも{target}さんを疑うべきです。',
+      defend: '私は皆さんの治療とタスクを進めていました。どうか信じてください。',
+      impostorLie: '私は{loc}の設備を確認していました。{target}さんの足取りが気になります…。',
+      skip: '無実の方を追放したくありません…今回はスキップしませんか？'
+    }
+  }
+];
+
+// -------------------- 4. GLOBAL GAME STATE --------------------
+const state = {
+  phase: 'TITLE', // TITLE, PLAYING, MEETING, CUTSCENE, GAMEOVER
+  players: [],
+  bodies: [],
+  particles: [],
+  sabotage: null, // null | { type: 'blackout' | 'meltdown', timer: 40 }
+  sabotageCooldown: 15,
+  meetingCooldown: 0,
+  killCooldown: 15,
+  cameraActive: false,
+  cameraIndex: 0,
+  showMinimap: false,
+  activeModal: null,
+  meeting: {
+    callerId: null,
+    victimId: null,
+    locationName: '',
+    logs: [],
+    votes: {},
+    myVote: null,
+    turnIndex: 0,
+    timer: 65,
+    resolved: false
+  },
+  geminiKey: localStorage.getItem('ub_gemini_api_key') || '',
+  keys: {},
+  joyVec: { x: 0, y: 0 }
+};
+
+// -------------------- 5. UTILITY & GEOMETRY FUNCTIONS --------------------
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function getRoomAt(x, y) {
+  for (const r of ROOMS) {
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+  }
+  for (const c of CORRIDORS) {
+    if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return c;
+  }
+  return { id: 'unknown', name: '地下通路' };
+}
+
+function isWalkable(x, y, radius = 16) {
+  // Check 4 corners of player bounding circle against ALL_WALKABLE union
+  const pts = [
+    { x: x - radius, y: y - radius },
+    { x: x + radius, y: y - radius },
+    { x: x - radius, y: y + radius },
+    { x: x + radius, y: y + radius }
+  ];
+  return pts.every(p =>
+    ALL_WALKABLE.some(area => p.x >= area.x && p.x <= area.x + area.w && p.y >= area.y && p.y <= area.y + area.h)
+  );
+}
+
+function showToast(msg, duration = 2400) {
+  const el = document.getElementById('toast-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.display = 'none'; }, duration);
+}
+
+function updateApiStatusLabel() {
+  const lbl = document.getElementById('ai-mode-label');
+  lbl.textContent = state.geminiKey ? '生成AI (Gemini)' : 'スタンドアロンAI';
+  lbl.style.color = state.geminiKey ? 'var(--cyan-holo)' : 'var(--neon-green)';
+}
+
+// -------------------- 6. MATCH INITIALIZATION --------------------
+function startNewMatch() {
+  sfx.init();
+  sfx.beep();
+
+  const pref = document.getElementById('role-pref').value;
+  const allTasks = INTERACTABLES.filter(i => i.type === 'task');
+
+  // Assign roles: 5 Survivors, 2 Impostors
+  let roles = ['survivor', 'survivor', 'survivor', 'survivor', 'survivor', 'impostor', 'impostor'];
+  if (pref === 'survivor') {
+    roles = ['survivor', ...shuffle(['survivor', 'survivor', 'survivor', 'survivor', 'impostor', 'impostor'])];
+  } else if (pref === 'impostor') {
+    roles = ['impostor', ...shuffle(['survivor', 'survivor', 'survivor', 'survivor', 'survivor', 'impostor'])];
+  } else {
+    roles = shuffle(roles);
+  }
+
+  state.players = CHARACTER_TEMPLATES.map((tpl, idx) => {
+    const angle = (idx / CHARACTER_TEMPLATES.length) * Math.PI * 2;
+    const startX = 1200 + Math.cos(angle) * 110;
+    const startY = 860 + Math.sin(angle) * 110;
+    const assignedTasks = shuffle([...allTasks]).slice(0, 4).map(t => ({
+      id: t.id,
+      name: t.name,
+      roomId: t.roomId,
+      taskType: t.taskType,
+      x: t.x,
+      y: t.y,
+      done: false
+    }));
+
+    // Initialize AI suspicion matrix
+    const suspicion = {};
+    CHARACTER_TEMPLATES.forEach(other => {
+      if (other.id !== tpl.id) suspicion[other.id] = 20 + Math.random() * 15;
+    });
+
+    return {
+      ...tpl,
+      role: roles[idx],
+      alive: true,
+      x: startX,
+      y: startY,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      walkFrame: 0,
+      tasks: assignedTasks,
+      visualClear: false, // True if seen doing Medbay scan
+      scanningTimer: 0,
+      inVent: false,
+      sightLog: [],
+      suspicion,
+      meetingsLeft: 2,
+      aiTarget: null,
+      aiState: 'wander', // wander, task, hunt, fix, group, follow
+      aiWaitTimer: 1 + Math.random() * 2,
+      aiKillCd: 15 + Math.random() * 5,
+      aiLastPos: { x: startX, y: startY },
+      aiStuckTimer: 0,
+      aiFollowTimer: 0
+    };
+  });
+
+  state.bodies = [];
+  state.particles = [];
+  state.sabotage = null;
+  state.sabotageCooldown = 15;
+  state.meetingCooldown = 0;
+  state.killCooldown = 15;
+  state.cameraActive = false;
+  state.showMinimap = false;
+  state.phase = 'PLAYING';
+
+  switchScreen('game-screen');
+  setupHUDForRole();
+  const me = getHuman();
+  showToast(`役割決定: あなたは【${me.role === 'impostor' ? '憑依者 (IMPOSTOR)' : '生存者 (SURVIVOR)'}】です`, 3200);
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function getHuman() {
+  return state.players[0];
+}
+
+function setupHUDForRole() {
+  const me = getHuman();
+  const badge = document.getElementById('hud-role-badge');
+  const btnKill = document.getElementById('btn-act-kill');
+  const btnSab = document.getElementById('btn-act-sabotage');
+  const btnVent = document.getElementById('btn-act-vent');
+
+  if (me.role === 'impostor') {
+    badge.textContent = '陣営: 憑依者 (IMPOSTOR)';
+    badge.style.color = 'var(--alert-red)';
+    btnKill.style.display = 'inline-flex';
+    btnSab.style.display = 'inline-flex';
+    btnVent.style.display = 'inline-flex';
+  } else {
+    badge.textContent = '陣営: 生存者 (SURVIVOR)';
+    badge.style.color = 'var(--neon-green)';
+    btnKill.style.display = 'none';
+    btnSab.style.display = 'none';
+    btnVent.style.display = 'none';
+  }
+  updateTaskHUD();
+}
+
+function updateTaskHUD() {
+  const survivors = state.players.filter(p => p.role === 'survivor');
+  let total = 0, completed = 0;
+  survivors.forEach(s => {
+    total += s.tasks.length;
+    completed += s.tasks.filter(t => t.done).length;
+  });
+  const pct = total === 0 ? 100 : Math.floor((completed / total) * 100);
+  document.getElementById('hud-task-pct').textContent = `${pct}%`;
+  document.getElementById('hud-task-fill').style.width = `${pct}%`;
+
+  const me = getHuman();
+  const listEl = document.getElementById('hud-my-tasks');
+  if (me.role === 'impostor') {
+    const mates = state.players.filter(p => p.role === 'impostor' && p.id !== me.id).map(m => m.name).join(', ');
+    listEl.innerHTML = `<span style="color:var(--alert-red);">仲間憑依者: ${mates || 'なし'}</span> / 偽装タスク実行可`;
+  } else {
+    listEl.innerHTML = me.tasks.map(t => {
+      const rName = ROOMS.find(r => r.id === t.roomId)?.name || '';
+      return `<div style="color:${t.done ? '#446652' : '#b8e6c8'}; text-decoration:${t.done ? 'line-through' : 'none'};">
+        ${t.done ? '☑' : '☐'} ${rName}: ${t.name}
+      </div>`;
+    }).join('');
+  }
+
+  // Check Survivor Task Win
+  if (state.phase === 'PLAYING' && pct >= 100) {
+    endGame('survivor', '全施設のシステム復旧・タスクが完了し、シェルターの封印が正常化しました！');
+  }
+}
+
+// -------------------- 7. MAIN SIMULATION LOOP & AI BEHAVIOR --------------------
+let lastTime = performance.now();
+
+function gameLoop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (state.phase === 'PLAYING') {
+    updatePlaying(dt);
+    renderGame();
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+function updatePlaying(dt) {
+  const me = getHuman();
+
+  // Cooldowns & Sabotage Timer
+  if (state.killCooldown > 0) state.killCooldown = Math.max(0, state.killCooldown - dt);
+  if (state.sabotageCooldown > 0) state.sabotageCooldown = Math.max(0, state.sabotageCooldown - dt);
+  if (state.meetingCooldown > 0) state.meetingCooldown = Math.max(0, state.meetingCooldown - dt);
+
+  const sabBanner = document.getElementById('sabotage-banner');
+  if (state.sabotage) {
+    sabBanner.style.display = 'block';
+    if (state.sabotage.type === 'blackout') {
+      sabBanner.textContent = '⚡ 緊急停電発生！第1動力炉または物資保管庫のブレーカーを復旧せよ！';
+    } else if (state.sabotage.type === 'meltdown') {
+      state.sabotage.timer -= dt;
+      sabBanner.textContent = `☢ 炉心暴走中！第1動力炉で緊急停止せよ！ 残り ${Math.ceil(state.sabotage.timer)} 秒`;
+      if (state.sabotage.timer <= 0) {
+        endGame('impostor', '第1動力炉が炉心暴走を起こし、シェルター全体が壊滅しました！');
+        return;
+      }
+    }
+  } else {
+    sabBanner.style.display = 'none';
+  }
+
+  // Human Movement
+  if (!state.activeModal && !state.cameraActive && !me.inVent) {
+    let dx = state.joyVec.x;
+    let dy = state.joyVec.y;
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) dy -= 1;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) dy += 1;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) dx -= 1;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) dx += 1;
+
+    const len = Math.hypot(dx, dy);
+    if (len > 0) {
+      dx /= len;
+      dy /= len;
+      const speed = me.alive ? 235 : 290;
+      const nx = me.x + dx * speed * dt;
+      const ny = me.y + dy * speed * dt;
+
+      if (!me.alive) {
+        // Ghosts pass through walls within map bounds
+        me.x = Math.max(100, Math.min(MAP_W - 100, nx));
+        me.y = Math.max(100, Math.min(MAP_H - 100, ny));
+      } else {
+        if (isWalkable(nx, me.y)) me.x = nx;
+        if (isWalkable(me.x, ny)) me.y = ny;
+      }
+
+      if (dx !== 0) me.facing = dx > 0 ? 1 : -1;
+      me.walkFrame += dt * 10;
+      sfx.stepTimer += dt;
+      if (sfx.stepTimer > 0.34 && me.alive) {
+        sfx.stepTimer = 0;
+        sfx.step();
+      }
+    } else {
+      me.walkFrame = 0;
+    }
+  }
+
+  // Vital scan visual effect timer
+  state.players.forEach(p => {
+    if (p.scanningTimer > 0) {
+      p.scanningTimer -= dt;
+      if (p.scanningTimer <= 0) {
+        p.visualClear = true;
+      }
+    }
+  });
+
+  // Update AI Players
+  state.players.forEach(ai => {
+    if (ai.isHuman) return;
+    updateAIPlayer(ai, dt);
+  });
+
+  // Update Sight Logs for all alive players
+  updateSightLogs();
+
+  // Update Particles
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+
+  // Update Action Buttons & HUD Room Name
+  const curRoom = getRoomAt(me.x, me.y);
+  document.getElementById('hud-room-name').textContent = me.alive ? curRoom.name : `${curRoom.name} (霊体)`;
+  updateActionButtons();
+}
+
+function updateAIPlayer(ai, dt) {
+  if (ai.aiKillCd > 0) ai.aiKillCd = Math.max(0, ai.aiKillCd - dt);
+
+  // If dead, ghost survivor AI completes tasks every 15-20s
+  if (!ai.alive) {
+    if (ai.role === 'survivor') {
+      const rem = ai.tasks.find(t => !t.done);
+      if (rem) {
+        ai.aiWaitTimer -= dt;
+        if (ai.aiWaitTimer <= 0) {
+          rem.done = true;
+          ai.aiWaitTimer = 15 + Math.random() * 5;
+          updateTaskHUD();
+        }
+      }
+    }
+    return;
+  }
+
+  // Check if AI sees a dead body nearby -> Report!
+  const nearbyBody = state.bodies.find(b => !b.reported && dist(ai, b) < 190);
+  if (nearbyBody) {
+    // Impostors sometimes self-report to bluff, survivors always report
+    if (ai.role === 'survivor' || Math.random() < 0.25) {
+      triggerMeeting(ai.id, nearbyBody.victimId, getRoomAt(nearbyBody.x, nearbyBody.y).name);
+      return;
+    }
+  }
+
+  // Impostor Kill Logic
+  if (ai.role === 'impostor' && ai.aiKillCd <= 0) {
+    const victims = state.players.filter(p => p.alive && p.role === 'survivor' && dist(ai, p) < 85);
+    if (victims.length > 0) {
+      // Check witnesses (other alive survivors within 360px)
+      const witnesses = state.players.filter(p => p.alive && p.id !== ai.id && p.id !== victims[0].id && dist(ai, p) < 360);
+      if (witnesses.length === 0 || (state.sabotage && state.sabotage.type === 'blackout' && witnesses.length <= 1)) {
+        performKill(ai, victims[0]);
+        ai.aiKillCd = 25;
+        // Vent escape if near vent
+        const nearVent = INTERACTABLES.find(i => i.type === 'vent' && dist(ai, i) < 160);
+        if (nearVent) {
+          const otherVents = INTERACTABLES.filter(i => i.type === 'vent' && i.id !== nearVent.id);
+          const dest = otherVents[Math.floor(Math.random() * otherVents.length)];
+          ai.x = dest.x;
+          ai.y = dest.y;
+        }
+        return;
+      }
+    }
+  }
+
+  // Impostor Trigger Sabotage occasionally (prioritize meltdown when survivors are grouped)
+  if (ai.role === 'impostor' && !state.sabotage && state.sabotageCooldown <= 0 && Math.random() < 0.003) {
+    const aliveCrew = state.players.filter(p => p.alive && p.role === 'survivor');
+    let isGrouped = false;
+    for (let i = 0; i < aliveCrew.length; i++) {
+      for (let j = i + 1; j < aliveCrew.length; j++) {
+        if (dist(aliveCrew[i], aliveCrew[j]) < 160) { isGrouped = true; break; }
+      }
+      if (isGrouped) break;
+    }
+    triggerSabotage(isGrouped ? 'meltdown' : (Math.random() < 0.65 ? 'blackout' : 'meltdown'));
+  }
+
+  // Choose destination if none
+  if (!ai.aiTarget || dist(ai, ai.aiTarget) < 28) {
+    if (ai.aiWaitTimer > 0) {
+      ai.aiWaitTimer -= dt;
+      ai.walkFrame = 0;
+      // Complete task if standing on one
+      if (ai.aiTarget && ai.aiTarget.taskObj && !ai.aiTarget.taskObj.done && ai.aiWaitTimer <= 0.1) {
+        if (ai.role === 'survivor') {
+          ai.aiTarget.taskObj.done = true;
+          if (ai.aiTarget.taskObj.taskType === 'vital') {
+            ai.visualClear = true;
+            ai.scanningTimer = 3.0;
+          }
+          updateTaskHUD();
+        }
+      }
+      return;
+    }
+
+    // Priority 1: Fix active sabotage (if survivor or blending in)
+    if (state.sabotage && (ai.role === 'survivor' || Math.random() < 0.4)) {
+      const fixNode = INTERACTABLES.find(i => i.type === 'sabotage_fix' && i.sabType === state.sabotage.type);
+      if (fixNode) {
+        ai.aiState = 'fix';
+        ai.aiTarget = { x: fixNode.x, y: fixNode.y, fixObj: fixNode };
+        ai.aiWaitTimer = 2.5;
+        return;
+      }
+    }
+
+    // Priority 2: Go to uncompleted task (or fake task for impostor)
+    const nextTask = ai.tasks.find(t => !t.done);
+    if (nextTask && Math.random() < 0.75) {
+      ai.aiState = 'task';
+      ai.aiTarget = { x: nextTask.x, y: nextTask.y, taskObj: nextTask };
+      ai.aiWaitTimer = 3.5 + Math.random() * 2;
+    } else {
+      // Pick random room center
+      const randRoom = ROOMS[Math.floor(Math.random() * ROOMS.length)];
+      ai.aiState = 'wander';
+      ai.aiTarget = {
+        x: randRoom.x + randRoom.w * (0.25 + Math.random() * 0.5),
+        y: randRoom.y + randRoom.h * (0.25 + Math.random() * 0.5)
+      };
+      ai.aiWaitTimer = 1.5 + Math.random() * 2;
+    }
+  }
+
+  // Move towards aiTarget using waypoint routing through corridors (no AI-to-AI collision)
+  if (ai.aiTarget) {
+    const waypoint = getNextWaypoint(ai, ai.aiTarget);
+    const angle = Math.atan2(waypoint.y - ai.y, waypoint.x - ai.x);
+    const spd = 205 * (ai.speedMult || 1.0);
+    const nx = ai.x + Math.cos(angle) * spd * dt;
+    const ny = ai.y + Math.sin(angle) * spd * dt;
+
+    if (isWalkable(nx, ai.y, 14)) ai.x = nx;
+    if (isWalkable(ai.x, ny, 14)) ai.y = ny;
+
+    // Fix sabotage if standing at fix terminal
+    if (ai.aiTarget.fixObj && state.sabotage && dist(ai, ai.aiTarget.fixObj) < 55 && ai.aiWaitTimer < 1.0) {
+      resolveSabotage();
+    }
+
+    ai.facing = Math.cos(angle) >= 0 ? 1 : -1;
+    ai.walkFrame += dt * 9;
+
+    // Follow/Group time limit (max 15s, or 10s if survivor has uncompleted tasks) -> prioritize task
+    if (ai.aiState === 'follow' || ai.aiState === 'group') {
+      ai.aiFollowTimer += dt;
+      const hasTask = ai.tasks.some(t => !t.done);
+      if (ai.aiFollowTimer >= 15 || (ai.role === 'survivor' && hasTask && ai.aiFollowTimer >= 10)) {
+        ai.aiFollowTimer = 0;
+        ai.aiState = 'task';
+        const rem = ai.tasks.find(t => !t.done);
+        ai.aiTarget = rem ? { x: rem.x, y: rem.y, taskObj: rem } : null;
+      }
+    } else {
+      ai.aiFollowTimer = 0;
+    }
+
+    // Stuck detection (4.0s almost no movement) -> reset goal to next uncompleted task room
+    ai.aiStuckTimer += dt;
+    if (ai.aiStuckTimer >= 4.0) {
+      if (dist(ai, ai.aiLastPos) < 12) {
+        const rem = ai.tasks.find(t => !t.done);
+        ai.aiState = 'task';
+        ai.aiWaitTimer = 0;
+        ai.aiFollowTimer = 0;
+        if (rem) {
+          ai.aiTarget = { x: rem.x, y: rem.y, taskObj: rem };
+        } else {
+          const randRoom = ROOMS[Math.floor(Math.random() * ROOMS.length)];
+          ai.aiTarget = { x: randRoom.x + randRoom.w / 2, y: randRoom.y + randRoom.h / 2 };
+        }
+      }
+      ai.aiLastPos = { x: ai.x, y: ai.y };
+      ai.aiStuckTimer = 0;
+    }
+  }
+}
+
+// Simple graph waypoint helper so AI smoothly navigates rooms & corridors
+function getNextWaypoint(from, to) {
+  // If direct line has walkable midpoint, move directly
+  const midX = (from.x + to.x) / 2;
+  const midY = (from.y + to.y) / 2;
+  if (isWalkable(midX, midY, 12) && dist(from, to) < 550) {
+    return to;
+  }
+  // Otherwise route through closest corridor/room center
+  const curArea = getRoomAt(from.x, from.y);
+  let bestNode = to;
+  let bestScore = Infinity;
+
+  ALL_WALKABLE.forEach(area => {
+    const cx = area.x + area.w / 2;
+    const cy = area.y + area.h / 2;
+    const dFrom = Math.hypot(cx - from.x, cy - from.y);
+    if (dFrom > 45 && dFrom < 620) {
+      // Check overlap with current area
+      const overlaps = !(area.x > curArea.x + curArea.w + 10 || area.x + area.w < curArea.x - 10 ||
+                         area.y > curArea.y + curArea.h + 10 || area.y + area.h < curArea.y - 10);
+      if (overlaps) {
+        const score = dFrom * 0.6 + Math.hypot(to.x - cx, to.y - cy);
+        if (score < bestScore) {
+          bestScore = score;
+          bestNode = { x: cx, y: cy };
+        }
+      }
+    }
+  });
+  return bestNode;
+}
+
+function updateSightLogs() {
+  const visionRange = (state.sabotage && state.sabotage.type === 'blackout') ? 170 : 380;
+  state.players.forEach(observer => {
+    if (!observer.alive) return;
+    const obsRange = observer.role === 'impostor' ? 460 : visionRange;
+    const roomName = getRoomAt(observer.x, observer.y).name;
+
+    state.players.forEach(target => {
+      if (target.id === observer.id || !target.alive) return;
+      if (dist(observer, target) <= obsRange) {
+        // Record sight event (deduplicate recent identical room logs)
+        const last = observer.sightLog[observer.sightLog.length - 1];
+        if (!last || last.targetId !== target.id || last.room !== roomName) {
+          observer.sightLog.push({
+            targetId: target.id,
+            targetName: target.name,
+            room: roomName,
+            visualClear: target.visualClear
+          });
+          if (observer.sightLog.length > 6) observer.sightLog.shift();
+        }
+        // If target is doing Medbay visual scan, trust them heavily!
+        if (target.scanningTimer > 0 && observer.suspicion[target.id] !== undefined) {
+          observer.suspicion[target.id] = 0;
+        }
+      }
+    });
+  });
+}
+
+// -------------------- 8. ACTIONS (KILL, REPORT, VENT, SABOTAGE, TASKS) --------------------
+function getNearestInteractable() {
+  const me = getHuman();
+  let best = null;
+  let bestD = 90;
+
+  INTERACTABLES.forEach(item => {
+    if (item.type === 'vent' && me.role !== 'impostor') return;
+    if (item.type === 'emergency' && !me.alive) return;
+    if (item.type === 'sabotage_fix') {
+      if (!state.sabotage || state.sabotage.type !== item.sabType || !me.alive) return;
+    }
+    if (item.type === 'camera' && !me.alive) return;
+    if (item.type === 'task') {
+      const myTask = me.tasks.find(t => t.id === item.id);
+      if (!myTask || myTask.done) return;
+    }
+
+    const d = dist(me, item);
+    if (d < bestD) {
+      bestD = d;
+      best = item;
+    }
+  });
+  return best;
+}
+
+function updateActionButtons() {
+  const me = getHuman();
+  const btnUse = document.getElementById('btn-act-use');
+  const btnReport = document.getElementById('btn-act-report');
+  const btnKill = document.getElementById('btn-act-kill');
+  const btnSab = document.getElementById('btn-act-sabotage');
+  const btnVent = document.getElementById('btn-act-vent');
+
+  // Use / Task / Fix / Emergency Meeting
+  const near = getNearestInteractable();
+  if (near && near.type === 'emergency') {
+    if (state.sabotage) {
+      btnUse.disabled = true;
+      btnUse.querySelector('span').textContent = 'サボタージュ解除後';
+    } else if (me.meetingsLeft <= 0) {
+      btnUse.disabled = true;
+      btnUse.querySelector('span').textContent = '会議回数上限(0/2)';
+    } else if (state.meetingCooldown > 0) {
+      btnUse.disabled = true;
+      btnUse.querySelector('span').textContent = `CT中 (${Math.ceil(state.meetingCooldown)}s)`;
+    } else {
+      btnUse.disabled = false;
+      btnUse.querySelector('span').textContent = `緊急招集 (残${me.meetingsLeft})`;
+    }
+  } else if (near && near.type !== 'vent') {
+    btnUse.disabled = false;
+    btnUse.querySelector('span').textContent = near.type === 'sabotage_fix' ? '緊急修理' :
+      near.type === 'camera' ? '監視カメラ' : 'タスク実行';
+  } else {
+    btnUse.disabled = true;
+    btnUse.querySelector('span').textContent = '調査 / 修理';
+  }
+
+  // Report Body
+  const nearBody = me.alive && state.bodies.find(b => !b.reported && dist(me, b) < 130);
+  if (nearBody) {
+    btnReport.disabled = false;
+    btnReport.classList.add('flash-report');
+  } else {
+    btnReport.disabled = true;
+    btnReport.classList.remove('flash-report');
+  }
+
+  // Impostor Buttons
+  if (me.role === 'impostor') {
+    const nearVictim = me.alive && !me.inVent && state.players.find(p => p.alive && p.role === 'survivor' && dist(me, p) < 95);
+    if (state.killCooldown > 0) {
+      btnKill.disabled = true;
+      document.getElementById('lbl-kill').textContent = `襲撃 (${Math.ceil(state.killCooldown)}s)`;
+    } else if (nearVictim) {
+      btnKill.disabled = false;
+      document.getElementById('lbl-kill').textContent = `襲撃: ${nearVictim.name}`;
+    } else {
+      btnKill.disabled = true;
+      document.getElementById('lbl-kill').textContent = '襲撃';
+    }
+
+    if (state.sabotage || state.sabotageCooldown > 0) {
+      btnSab.disabled = true;
+      document.getElementById('lbl-sabotage').textContent = state.sabotage ? '妨害発生中' : `妨害 (${Math.ceil(state.sabotageCooldown)}s)`;
+    } else {
+      btnSab.disabled = false;
+      document.getElementById('lbl-sabotage').textContent = '妨害工作';
+    }
+
+    const nearVent = me.alive && INTERACTABLES.find(i => i.type === 'vent' && dist(me, i) < 95);
+    if (me.inVent || nearVent) {
+      btnVent.disabled = false;
+      document.getElementById('lbl-vent').textContent = me.inVent ? 'ダクト切替 / 出る' : 'ダクト潜入';
+    } else {
+      btnVent.disabled = true;
+      document.getElementById('lbl-vent').textContent = 'ダクト移動';
+    }
+  }
+}
+
+function handleUseAction() {
+  const me = getHuman();
+  if (state.cameraActive) {
+    closeSecurityCam();
+    return;
+  }
+  const near = getNearestInteractable();
+  if (!near) return;
+  sfx.beep();
+
+  if (near.type === 'emergency') {
+    if (state.sabotage) {
+      showToast('サボタージュ解除後に使用可能です');
+      return;
+    }
+    if (me.meetingsLeft <= 0) {
+      showToast('緊急会議の使用回数上限に達しています');
+      return;
+    }
+    if (state.meetingCooldown > 0) {
+      showToast(`クールタイム中です（残り ${Math.ceil(state.meetingCooldown)} 秒）`);
+      return;
+    }
+    me.meetingsLeft--;
+    triggerMeeting(me.id, null, '中央ターミナル');
+  } else if (near.type === 'camera') {
+    openSecurityCam();
+  } else if (near.type === 'sabotage_fix') {
+    openSabotageFixModal(near.sabType);
+  } else if (near.type === 'task') {
+    openTaskModal(near);
+  }
+}
+
+function handleReportAction() {
+  const me = getHuman();
+  if (!me.alive) return;
+  const nearBody = state.bodies.find(b => !b.reported && dist(me, b) < 130);
+  if (nearBody) {
+    triggerMeeting(me.id, nearBody.victimId, getRoomAt(nearBody.x, nearBody.y).name);
+  }
+}
+
+function handleKillAction() {
+  const me = getHuman();
+  if (me.role !== 'impostor' || !me.alive || me.inVent || state.killCooldown > 0) return;
+  const victim = state.players.find(p => p.alive && p.role === 'survivor' && dist(me, p) < 95);
+  if (victim) {
+    performKill(me, victim);
+    state.killCooldown = 25;
+  }
+}
+
+function performKill(killer, victim) {
+  victim.alive = false;
+  victim.scanningTimer = 0;
+  state.bodies.push({
+    victimId: victim.id,
+    name: victim.name,
+    color: victim.color,
+    x: victim.x,
+    y: victim.y,
+    reported: false
+  });
+  killer.x = victim.x;
+  killer.y = victim.y;
+
+  // Blood/spark particles
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 40 + Math.random() * 120;
+    state.particles.push({
+      x: victim.x, y: victim.y,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      color: '#ff2a2a', life: 0.6 + Math.random() * 0.4
+    });
+  }
+
+  if (dist(getHuman(), victim) < 550) {
+    sfx.kill();
+  }
+  if (victim.isHuman) {
+    showToast('あなたは憑依者に襲撃された！霊体として残りタスクを完了できます。', 4000);
+  }
+  checkWinConditions();
+}
+
+function handleVentAction() {
+  const me = getHuman();
+  if (me.role !== 'impostor' || !me.alive) return;
+  const vents = INTERACTABLES.filter(i => i.type === 'vent');
+
+  if (!me.inVent) {
+    const near = vents.find(v => dist(me, v) < 95);
+    if (near) {
+      me.inVent = true;
+      me.x = near.x;
+      me.y = near.y;
+      sfx.vent();
+      showToast('ダクト潜入中：[V]でワープ / 画面タップで出る', 2500);
+    }
+  } else {
+    // Cycle to next vent or exit
+    const curIdx = vents.findIndex(v => dist(me, v) < 60);
+    const nextVent = vents[(curIdx + 1) % vents.length];
+    me.x = nextVent.x;
+    me.y = nextVent.y;
+    sfx.vent();
+    showToast(`ダクト移動: ${nextVent.name} (再度[V]で次へ / 移動キーで地上へ)`, 2000);
+    me.inVent = false;
+  }
+}
+
+function triggerSabotage(type) {
+  state.sabotage = {
+    type,
+    timer: type === 'meltdown' ? 40 : 999
+  };
+  state.sabotageCooldown = 35;
+  sfx.alarm();
+  document.getElementById('modal-sabotage').classList.remove('active');
+}
+
+function resolveSabotage() {
+  state.sabotage = null;
+  state.sabotageCooldown = 35;
+  sfx.taskComplete();
+  showToast('システム障害が復旧しました！（次回の妨害まで35秒）', 2200);
+}
+
+// -------------------- 9. INTERACTIVE MINI-GAMES & SECURITY CAMERAS --------------------
+function openTaskModal(taskInteractable) {
+  const me = getHuman();
+  const myTask = me.tasks.find(t => t.id === taskInteractable.id);
+  if (!myTask || myTask.done) return;
+
+  state.activeModal = 'task';
+  const modal = document.getElementById('modal-task');
+  const box = document.getElementById('task-modal-content');
+  modal.classList.add('active');
+
+  const completeThisTask = () => {
+    myTask.done = true;
+    if (myTask.taskType === 'vital') {
+      me.visualClear = true;
+      me.scanningTimer = 4.5;
+      showToast('バイタルスキャン完了！周囲に白証明エフェクト発生！', 3000);
+    } else {
+      showToast(`タスク完了: ${myTask.name}`, 2000);
+    }
+    sfx.taskComplete();
+    closeTaskModal();
+    updateTaskHUD();
+  };
+
+  if (myTask.taskType === 'frequency') {
+    const targetHz = 40 + Math.floor(Math.random() * 50);
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:var(--neon-green);">⚡ 動力炉周波数キャリブレーション</h3>
+      <p style="font-size:13px;">目標周波数 <strong style="color:var(--cyan-holo); font-size:18px;">${targetHz} Hz</strong> にスライダーを合わせて同調してください。</p>
+      <div style="text-align:center; font-size:24px; margin:12px 0;" id="hz-readout">50 Hz</div>
+      <input type="range" id="hz-slider" min="10" max="99" value="50" style="width:100%; accent-color:var(--neon-green); height:32px;">
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button class="retro-btn" id="btn-hz-lock" style="flex:1;">同調ロック</button>
+        <button class="retro-btn danger" onclick="closeTaskModal()">中断</button>
+      </div>
+    `;
+    const slider = document.getElementById('hz-slider');
+    slider.oninput = () => {
+      document.getElementById('hz-readout').textContent = `${slider.value} Hz`;
+    };
+    document.getElementById('btn-hz-lock').onclick = () => {
+      if (Math.abs(Number(slider.value) - targetHz) <= 3) {
+        completeThisTask();
+      } else {
+        sfx.kill();
+        showToast('周波数がズレています（誤差±3Hz以内）', 1500);
+      }
+    };
+  } else if (myTask.taskType === 'memory') {
+    const seq = [0, 1, 2, 3].map(() => Math.floor(Math.random() * 4));
+    let userStep = 0;
+    let playingSeq = true;
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:var(--neon-green);">🧬 生体パターン照合スキャン</h3>
+      <p style="font-size:13px;" id="mem-status">発光パターンを記憶してください...</p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0;">
+        ${[0,1,2,3].map(i => `<button class="retro-btn mem-pad" data-idx="${i}" style="height:64px; font-size:20px;">NODE-0${i+1}</button>`).join('')}
+      </div>
+      <button class="retro-btn danger" style="width:100%;" onclick="closeTaskModal()">中断</button>
+    `;
+    const pads = box.querySelectorAll('.mem-pad');
+    seq.forEach((idx, step) => {
+      setTimeout(() => {
+        if (!state.activeModal) return;
+        pads[idx].style.background = 'var(--cyan-holo)';
+        pads[idx].style.color = '#000';
+        sfx.playTone(440 + idx * 110, 'square', 0.15, 0.1);
+        setTimeout(() => {
+          if (pads[idx]) {
+            pads[idx].style.background = '';
+            pads[idx].style.color = '';
+          }
+          if (step === seq.length - 1) {
+            playingSeq = false;
+            const st = document.getElementById('mem-status');
+            if (st) st.textContent = '同じ順番でパネルをタップしてください！';
+          }
+        }, 280);
+      }, 450 + step * 520);
+    });
+    pads.forEach(pad => {
+      pad.onclick = () => {
+        if (playingSeq) return;
+        const idx = Number(pad.dataset.idx);
+        sfx.playTone(440 + idx * 110, 'square', 0.1, 0.1);
+        if (idx === seq[userStep]) {
+          userStep++;
+          if (userStep >= seq.length) completeThisTask();
+        } else {
+          userStep = 0;
+          showToast('パターン不一致！最初から入力してください', 1400);
+        }
+      };
+    });
+  } else if (myTask.taskType === 'cipher') {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    let entered = '';
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:var(--neon-green);">📡 暗号通信復号化ターミナル</h3>
+      <p style="font-size:13px;">認証コード <strong style="color:var(--warn-amber); font-size:20px; letter-spacing:3px;">${code}</strong> を入力してください。</p>
+      <div id="cipher-disp" style="background:#050806; border:1px solid var(--neon-green); padding:10px; font-size:24px; text-align:center; letter-spacing:6px; margin-bottom:10px;">----</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+        ${[1,2,3,4,5,6,7,8,9,'C',0,'OK'].map(k => `<button class="retro-btn num-key" data-k="${k}" style="padding:12px; font-size:18px;">${k}</button>`).join('')}
+      </div>
+      <button class="retro-btn danger" style="width:100%; margin-top:8px;" onclick="closeTaskModal()">中断</button>
+    `;
+    box.querySelectorAll('.num-key').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.k;
+        sfx.beep();
+        if (k === 'C') entered = '';
+        else if (k === 'OK') {
+          if (entered === code) completeThisTask();
+          else { entered = ''; showToast('コードが違います', 1200); }
+        } else if (entered.length < 4) {
+          entered += k;
+        }
+        const disp = document.getElementById('cipher-disp');
+        if (disp) disp.textContent = entered.padEnd(4, '-');
+      };
+    });
+  } else if (myTask.taskType === 'filter' || myTask.taskType === 'vital') {
+    let pct = 0;
+    const isVital = myTask.taskType === 'vital';
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:${isVital ? 'var(--cyan-holo)' : 'var(--neon-green)'};">
+        ${isVital ? '🩺 生体バイタルスキャン (確定白タスク)' : '💧 浄化槽フィルター洗浄'}
+      </h3>
+      <p style="font-size:13px;">
+        ${isVital ? 'スキャン実行中、周囲のプレイヤーにあなたの潔白が視覚的に証明されます！' : 'ボタンを連打して汚染フィルターを100%浄化してください。'}
+      </p>
+      <div class="progress-track" style="height:24px; margin:14px 0;">
+        <div class="progress-fill" id="tap-task-fill" style="width:0%; background:${isVital ? 'var(--cyan-holo)' : 'var(--neon-green)'};"></div>
+      </div>
+      <button class="retro-btn" id="btn-tap-pump" style="width:100%; height:58px; font-size:18px;">
+        ${isVital ? 'スキャン進行 (+20%)' : '洗浄ポンプ作動 (+20%)'}
+      </button>
+      <button class="retro-btn danger" style="width:100%; margin-top:8px;" onclick="closeTaskModal()">中断</button>
+    `;
+    document.getElementById('btn-tap-pump').onclick = () => {
+      pct += 20;
+      sfx.playTone(300 + pct * 4, 'square', 0.08, 0.1);
+      const fill = document.getElementById('tap-task-fill');
+      if (fill) fill.style.width = `${Math.min(100, pct)}%`;
+      if (pct >= 100) completeThisTask();
+    };
+  } else {
+    // Checklist / Wiring toggle switches
+    let switches = [false, false, false, false];
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:var(--neon-green);">🔌 ${myTask.name}</h3>
+      <p style="font-size:13px;">全4系統の回路スイッチをすべて [ON / 接続済] に切り替えてください。</p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0;">
+        ${[0,1,2,3].map(i => `<button class="retro-btn danger wire-sw" data-i="${i}" style="height:56px;">LINE-0${i+1}: 未接続</button>`).join('')}
+      </div>
+      <button class="retro-btn danger" style="width:100%;" onclick="closeTaskModal()">中断</button>
+    `;
+    box.querySelectorAll('.wire-sw').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.i);
+        switches[i] = !switches[i];
+        sfx.beep();
+        btn.className = switches[i] ? 'retro-btn wire-sw' : 'retro-btn danger wire-sw';
+        btn.textContent = `LINE-0${i+1}: ${switches[i] ? '接続完了' : '未接続'}`;
+        if (switches.every(Boolean)) completeThisTask();
+      };
+    });
+  }
+}
+
+function openSabotageFixModal(sabType) {
+  state.activeModal = 'sabotage_fix';
+  const modal = document.getElementById('modal-task');
+  const box = document.getElementById('task-modal-content');
+  modal.classList.add('active');
+
+  if (sabType === 'blackout') {
+    let breakers = [false, true, false, false, true];
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:var(--warn-amber);">⚡ 主電源ブレーカー緊急復旧</h3>
+      <p style="font-size:13px;">5つのブレーカーをすべて【ON】にして照明を復旧してください。</p>
+      <div style="display:flex; gap:6px; justify-content:space-between; margin:16px 0;">
+        ${breakers.map((on, i) => `<button class="retro-btn ${on ? '' : 'danger'} brk-btn" data-i="${i}" style="flex:1; height:70px; flex-direction:column;">
+          <span>#${i+1}</span><span>${on ? 'ON' : 'OFF'}</span>
+        </button>`).join('')}
+      </div>
+      <button class="retro-btn danger" style="width:100%;" onclick="closeTaskModal()">閉じる</button>
+    `;
+    box.querySelectorAll('.brk-btn').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.i);
+        breakers[i] = !breakers[i];
+        sfx.beep();
+        btn.className = breakers[i] ? 'retro-btn brk-btn' : 'retro-btn danger brk-btn';
+        btn.innerHTML = `<span>#${i+1}</span><span>${breakers[i] ? 'ON' : 'OFF'}</span>`;
+        if (breakers.every(Boolean)) {
+          resolveSabotage();
+          closeTaskModal();
+        }
+      };
+    });
+  } else {
+    box.innerHTML = `
+      <h3 style="margin-top:0; color:var(--alert-red);">☢ 炉心暴走 緊急停止認証</h3>
+      <p style="font-size:13px;">制御ロッドを緊急挿入します！下の停止ボタンを3回連打してロックしてください！</p>
+      <button class="retro-btn danger" id="btn-rod-drop" style="width:100%; height:72px; font-size:20px; margin:14px 0;">
+        制御ロッド緊急挿入 (残り 3 回)
+      </button>
+      <button class="retro-btn" style="width:100%;" onclick="closeTaskModal()">閉じる</button>
+    `;
+    let hits = 3;
+    document.getElementById('btn-rod-drop').onclick = (e) => {
+      hits--;
+      sfx.beep();
+      if (hits <= 0) {
+        resolveSabotage();
+        closeTaskModal();
+      } else {
+        e.target.textContent = `制御ロッド緊急挿入 (残り ${hits} 回)`;
+      }
+    };
+  }
+}
+
+function closeTaskModal() {
+  state.activeModal = null;
+  document.getElementById('modal-task').classList.remove('active');
+}
+
+function openSecurityCam() {
+  state.cameraActive = true;
+  state.cameraIndex = 0;
+  showToast('監視カメラ起動中：[←/→]または画面ボタンで切替 / [E]で終了', 3500);
+  // Inject camera overlay bar
+  let camBar = document.getElementById('cam-overlay-bar');
+  if (!camBar) {
+    camBar = document.createElement('div');
+    camBar.id = 'cam-overlay-bar';
+    camBar.className = 'retro-window';
+    camBar.style.cssText = 'position:fixed; bottom:90px; left:50%; transform:translateX(-50%); z-index:30; display:flex; gap:8px; align-items:center;';
+    document.getElementById('game-screen').appendChild(camBar);
+  }
+  camBar.style.display = 'flex';
+  renderCamBar();
+}
+
+function renderCamBar() {
+  const camBar = document.getElementById('cam-overlay-bar');
+  if (!camBar) return;
+  const cam = SECURITY_CAMERAS[state.cameraIndex];
+  camBar.innerHTML = `
+    <span style="color:var(--alert-red); font-weight:bold;">● REC</span>
+    <span style="color:var(--cyan-holo); font-size:13px;">${cam.name}</span>
+    <button class="retro-btn" style="padding:4px 10px;" onclick="cycleSecurityCam()">次カメラ ▶</button>
+    <button class="retro-btn danger" style="padding:4px 10px;" onclick="closeSecurityCam()">終了</button>
+  `;
+}
+
+function cycleSecurityCam() {
+  state.cameraIndex = (state.cameraIndex + 1) % SECURITY_CAMERAS.length;
+  sfx.beep();
+  renderCamBar();
+}
+
+function closeSecurityCam() {
+  state.cameraActive = false;
+  const camBar = document.getElementById('cam-overlay-bar');
+  if (camBar) camBar.style.display = 'none';
+}
+
+// -------------------- 10. RENDERING ENGINE (2D CANVAS + FOG OF WAR) --------------------
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function renderGame() {
+  const me = getHuman();
+  const focus = state.cameraActive ? SECURITY_CAMERAS[state.cameraIndex] : me;
+
+  ctx.fillStyle = '#07090b';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  const camX = canvas.width / 2 - focus.x;
+  const camY = canvas.height / 2 - focus.y;
+  ctx.translate(camX, camY);
+
+  // 1. Draw Corridors & Rooms (Concrete Floor + Neon Green Wireframe Borders)
+  CORRIDORS.forEach(c => {
+    ctx.fillStyle = '#101317';
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.strokeStyle = '#1e3829';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(c.x, c.y, c.w, c.h);
+  });
+
+  ROOMS.forEach(r => {
+    ctx.fillStyle = r.color;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+
+    // Subtle concrete grid tiles
+    ctx.strokeStyle = 'rgba(0, 255, 102, 0.05)';
+    ctx.lineWidth = 1;
+    for (let gx = r.x; gx < r.x + r.w; gx += 40) {
+      ctx.beginPath(); ctx.moveTo(gx, r.y); ctx.lineTo(gx, r.y + r.h); ctx.stroke();
+    }
+    for (let gy = r.y; gy < r.y + r.h; gy += 40) {
+      ctx.beginPath(); ctx.moveTo(r.x, gy); ctx.lineTo(r.x + r.w, gy); ctx.stroke();
+    }
+
+    // Double-line retro border
+    ctx.strokeStyle = '#00aa44';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+    // Room Label on floor
+    ctx.fillStyle = 'rgba(0, 255, 102, 0.25)';
+    ctx.font = 'bold 20px "DotGothic16", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(r.name, r.x + r.w / 2, r.y + 34);
+  });
+
+  // 2. Draw Security Cameras on Map (Blink red when active)
+  SECURITY_CAMERAS.forEach((cam, idx) => {
+    ctx.fillStyle = '#222b33';
+    ctx.fillRect(cam.x - 10, cam.y - 10, 20, 14);
+    if (state.cameraActive && Math.floor(performance.now() / 350) % 2 === 0) {
+      ctx.fillStyle = '#ff2a2a';
+      ctx.beginPath();
+      ctx.arc(cam.x + 8, cam.y - 3, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // 3. Draw Interactables (Tasks, Vents, Emergency Button, Sabotage Fix)
+  INTERACTABLES.forEach(item => {
+    if (item.type === 'vent' && me.role !== 'impostor') return;
+    if (item.type === 'sabotage_fix' && (!state.sabotage || state.sabotage.type !== item.sabType)) return;
+
+    const myTask = me.tasks.find(t => t.id === item.id);
+    const isMyPendingTask = item.type === 'task' && myTask && !myTask.done;
+    const isNear = dist(me, item) < 90;
+
+    ctx.save();
+    ctx.translate(item.x, item.y);
+
+    if (item.type === 'vent') {
+      ctx.fillStyle = '#1a1d21';
+      ctx.strokeStyle = isNear ? '#ff4444' : '#663333';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-18, -14, 36, 28);
+      ctx.strokeRect(-18, -14, 36, 28);
+      for (let vy = -8; vy <= 8; vy += 6) {
+        ctx.beginPath(); ctx.moveTo(-12, vy); ctx.lineTo(12, vy); ctx.stroke();
+      }
+    } else {
+      // Terminal console sprite
+      ctx.fillStyle = '#18221d';
+      ctx.strokeStyle = isMyPendingTask || item.type === 'sabotage_fix' ? '#ffea00' : item.color;
+      ctx.lineWidth = isNear ? 3 : 2;
+      ctx.fillRect(-16, -16, 32, 32);
+      ctx.strokeRect(-16, -16, 32, 32);
+
+      // Blinking indicator
+      if (isMyPendingTask || item.type === 'sabotage_fix') {
+        const pulse = 4 + Math.sin(performance.now() / 160) * 2;
+        ctx.fillStyle = item.type === 'sabotage_fix' ? '#ff2a2a' : '#ffea00';
+        ctx.beginPath();
+        ctx.arc(0, -24, pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = isNear ? '#ffffff' : 'rgba(200, 240, 215, 0.75)';
+    ctx.font = '12px "DotGothic16", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(item.name, 0, 30);
+    ctx.restore();
+  });
+
+  // 4. Draw Dead Bodies
+  state.bodies.forEach(b => {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    // Pool of blood
+    ctx.fillStyle = 'rgba(200, 15, 15, 0.65)';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Fallen character body
+    ctx.fillStyle = b.color;
+    ctx.fillRect(-16, -6, 24, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6, -4, 6, 8); // Bone protrusion
+    ctx.fillStyle = '#ff6666';
+    ctx.font = '12px "DotGothic16", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`† ${b.name}`, 0, -14);
+    ctx.restore();
+  });
+
+  // 5. Draw Players (2-head-tall pixel-art style sprites)
+  state.players.forEach(p => {
+    if (!p.alive && !me.isHuman) return;
+    if (!p.alive && p.id !== me.id && me.alive) return; // Alive players can't see ghosts
+    if (p.inVent && p.id !== me.id) return;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (!p.alive) ctx.globalAlpha = 0.45;
+    if (p.inVent) ctx.globalAlpha = 0.5;
+
+    // Medbay Visual Scan Aura ("確定白" beam)
+    if (p.scanningTimer > 0) {
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2;
+      const scanY = -24 + ((performance.now() / 8) % 44);
+      ctx.beginPath();
+      ctx.moveTo(-22, scanY);
+      ctx.lineTo(22, scanY);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.16)';
+      ctx.fillRect(-20, -24, 40, 44);
+    }
+
+    const bob = Math.abs(Math.sin(p.walkFrame)) * 4;
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 18, 14, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Backpack
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.facing > 0 ? -15 : 8, -8 - bob, 7, 18);
+
+    // Body & Head (2-head-tall chibi proportions)
+    ctx.fillStyle = p.color;
+    ctx.strokeStyle = '#050806';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-11, -18 - bob, 22, 28);
+    ctx.strokeRect(-11, -18 - bob, 22, 28);
+
+    // Legs
+    if (p.alive) {
+      const legOffset = Math.sin(p.walkFrame) * 4;
+      ctx.fillRect(-9, 10 - bob, 7, 8 + legOffset);
+      ctx.fillRect(2, 10 - bob, 7, 8 - legOffset);
+    }
+
+    // Visor
+    ctx.fillStyle = p.visor;
+    ctx.fillRect(p.facing > 0 ? -1 : -10, -13 - bob, 11, 7);
+
+    // Name Tag (Impostors see fellow Impostor names in Red)
+    const isKnownImpostor = me.role === 'impostor' && p.role === 'impostor';
+    ctx.fillStyle = isKnownImpostor ? '#ff2a2a' : (p.visualClear ? '#00e5ff' : '#e0f7e9');
+    ctx.font = 'bold 13px "DotGothic16", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.name, 0, -25 - bob);
+
+    ctx.restore();
+  });
+
+  // 6. Particles
+  state.particles.forEach(pt => {
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = Math.max(0, pt.life);
+    ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    ctx.globalAlpha = 1;
+  });
+
+  ctx.restore();
+
+  // 7. Fog of War / Dynamic Vision Cone (Affected by Blackout Sabotage)
+  if (me.alive && !state.cameraActive) {
+    let visionRadius = me.role === 'impostor' ? 540 : 420;
+    if (state.sabotage && state.sabotage.type === 'blackout' && me.role === 'survivor') {
+      visionRadius = 150; // 35% vision during Blackout
+    }
+
+    const grad = ctx.createRadialGradient(
+      canvas.width / 2, canvas.height / 2, visionRadius * 0.45,
+      canvas.width / 2, canvas.height / 2, visionRadius
+    );
+    grad.addColorStop(0, 'rgba(5, 7, 9, 0)');
+    grad.addColorStop(1, 'rgba(5, 7, 9, 0.96)');
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Camera Scanline Overlay
+  if (state.cameraActive) {
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+  }
+}
+
+// -------------------- 11. MINIMAP RENDERER --------------------
+function renderMinimap() {
+  const mCanvas = document.getElementById('minimap-canvas');
+  const mCtx = mCanvas.getContext('2d');
+  const scaleX = mCanvas.width / MAP_W;
+  const scaleY = mCanvas.height / MAP_H;
+  const me = getHuman();
+
+  mCtx.fillStyle = '#060908';
+  mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
+
+  CORRIDORS.forEach(c => {
+    mCtx.fillStyle = '#18241d';
+    mCtx.fillRect(c.x * scaleX, c.y * scaleY, c.w * scaleX, c.h * scaleY);
+  });
+
+  ROOMS.forEach(r => {
+    mCtx.fillStyle = '#13261b';
+    mCtx.strokeStyle = (r.vent && me.role === 'impostor') ? '#ff2a2a' : '#00ff66';
+    mCtx.lineWidth = 1.5;
+    mCtx.fillRect(r.x * scaleX, r.y * scaleY, r.w * scaleX, r.h * scaleY);
+    mCtx.strokeRect(r.x * scaleX, r.y * scaleY, r.w * scaleX, r.h * scaleY);
+
+    mCtx.fillStyle = '#b8f5cf';
+    mCtx.font = '10px "DotGothic16", monospace';
+    mCtx.textAlign = 'center';
+    mCtx.fillText(r.name, (r.x + r.w / 2) * scaleX, (r.y + r.h / 2) * scaleY + 3);
+  });
+
+  // Pending Tasks
+  me.tasks.forEach(t => {
+    if (t.done) return;
+    mCtx.fillStyle = '#ffea00';
+    mCtx.beginPath();
+    mCtx.arc(t.x * scaleX, t.y * scaleY, 5, 0, Math.PI * 2);
+    mCtx.fill();
+  });
+
+  // Sabotage Fix Markers
+  if (state.sabotage) {
+    INTERACTABLES.filter(i => i.type === 'sabotage_fix' && i.sabType === state.sabotage.type).forEach(f => {
+      mCtx.fillStyle = '#ff2a2a';
+      mCtx.beginPath();
+      mCtx.arc(f.x * scaleX, f.y * scaleY, 7, 0, Math.PI * 2);
+      mCtx.fill();
+    });
+  }
+
+  // Player Marker
+  mCtx.fillStyle = '#00ff66';
+  mCtx.beginPath();
+  mCtx.arc(me.x * scaleX, me.y * scaleY, 6, 0, Math.PI * 2);
+  mCtx.fill();
+  mCtx.strokeStyle = '#ffffff';
+  mCtx.lineWidth = 1.5;
+  mCtx.stroke();
+
+  document.getElementById('map-vent-legend').style.display = me.role === 'impostor' ? 'inline' : 'none';
+}
+
+// -------------------- 12. EMERGENCY MEETING, AI CHAT (STANDALONE + GEMINI API) & VOTING --------------------
+let meetingInterval = null;
+let aiSpeakTimeout = null;
+
+function triggerMeeting(callerId, victimId, locationName) {
+  state.phase = 'MEETING';
+  state.sabotage = null;
+  state.cameraActive = false;
+  closeTaskModal();
+  closeSecurityCam();
+  document.getElementById('modal-map').classList.remove('active');
+  document.getElementById('modal-sabotage').classList.remove('active');
+
+  // Mark all bodies as reported
+  state.bodies.forEach(b => { b.reported = true; });
+
+  // Reset positions around Central Terminal
+  state.players.forEach((p, idx) => {
+    p.inVent = false;
+    const angle = (idx / state.players.length) * Math.PI * 2;
+    p.x = 1200 + Math.cos(angle) * 110;
+    p.y = 860 + Math.sin(angle) * 110;
+  });
+
+  const caller = state.players.find(p => p.id === callerId);
+  const victim = victimId ? state.players.find(p => p.id === victimId) : null;
+
+  state.meeting = {
+    callerId,
+    victimId,
+    locationName,
+    logs: [],
+    votes: {},
+    myVote: null,
+    timer: 70,
+    resolved: false
+  };
+
+  sfx.alarm();
+  switchScreen('meeting-screen');
+
+  const reasonText = victim
+    ? `通報者: ${caller.name} / 発見場所: ${locationName} (犠牲者: ${victim.name})`
+    : `緊急ボタン押下: ${caller.name} (${locationName})`;
+  document.getElementById('meeting-reason').textContent = reasonText;
+
+  const chatLog = document.getElementById('chat-log');
+  chatLog.innerHTML = '';
+  addSystemChat(`【緊急招集】${reasonText}`);
+
+  // Populate Quick Chat target selector
+  const qcSel = document.getElementById('qc-target');
+  qcSel.innerHTML = state.players.filter(p => p.alive).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
+  // Disable chat controls if human is dead
+  const me = getHuman();
+  document.getElementById('player-chat-controls').style.display = me.alive ? 'block' : 'none';
+  document.getElementById('btn-skip-vote').disabled = !me.alive;
+
+  renderSuspectGrid();
+  startMeetingLoop(caller, victim, locationName);
+}
+
+function addSystemChat(text) {
+  const chatLog = document.getElementById('chat-log');
+  const div = document.createElement('div');
+  div.className = 'chat-msg system';
+  div.textContent = text;
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  state.meeting.logs.push({ speaker: 'SYSTEM', text });
+}
+
+function addCharacterChat(player, text) {
+  if (state.phase !== 'MEETING') return;
+  const chatLog = document.getElementById('chat-log');
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.style.borderLeftColor = player.color;
+  div.innerHTML = `<strong style="color:${player.color};">${player.name}</strong> <span style="font-size:11px; color:var(--text-dim);">[${player.persona}]</span><br>${escapeHtml(text)}`;
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  state.meeting.logs.push({ speaker: player.name, speakerId: player.id, text });
+  sfx.playTone(520 + Math.random() * 180, 'triangle', 0.06, 0.06);
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function renderSuspectGrid() {
+  const grid = document.getElementById('suspect-grid');
+  const me = getHuman();
+  const m = state.meeting;
+
+  grid.innerHTML = state.players.map(p => {
+    const isSelected = m.myVote === p.id;
+    const canVote = me.alive && p.alive && !m.myVote && !m.resolved;
+    const hasVoted = m.votes[p.id] !== undefined;
+    const votersForP = Object.entries(m.votes).filter(([, target]) => target === p.id).map(([voterId]) => {
+      const v = state.players.find(pl => pl.id === voterId);
+      return v ? `<span style="color:${v.color};">●</span>` : '';
+    }).join('');
+
+    return `
+      <div class="suspect-card ${p.alive ? '' : 'dead'} ${isSelected ? 'voted-target' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:${p.color}; font-size:13px;">${p.name}</strong>
+          <span style="font-size:10px; color:${p.alive ? 'var(--neon-green)' : 'var(--alert-red)'};">
+            ${p.alive ? (hasVoted ? '投票済' : '生存') : '死亡'}
+          </span>
+        </div>
+        <div style="font-size:10px; color:var(--text-dim);">${p.persona}</div>
+        ${p.visualClear ? '<div style="font-size:10px; color:var(--cyan-holo);">★バイタル白確認</div>' : ''}
+        <div style="min-height:14px; font-size:12px;">${m.resolved ? `得票: ${votersForP}` : ''}</div>
+        ${canVote ? `<button class="retro-btn" style="padding:3px; font-size:11px;" onclick="castHumanVote('${p.id}')">追放投票</button>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const aliveCount = state.players.filter(p => p.alive).length;
+  const votedCount = Object.keys(m.votes).length;
+  document.getElementById('vote-status-text').textContent = `投票: ${votedCount}/${aliveCount}`;
+}
+
+function startMeetingLoop(caller, victim, locationName) {
+  clearInterval(meetingInterval);
+  clearTimeout(aiSpeakTimeout);
+
+  // First statement from Caller if AI
+  const aliveAIs = state.players.filter(p => p.alive && !p.isHuman);
+  let speakQueue = [...aliveAIs];
+  if (!caller.isHuman) {
+    speakQueue = [caller, ...aliveAIs.filter(a => a.id !== caller.id)];
+  }
+
+  let turn = 0;
+  const runNextAITurn = async () => {
+    if (state.phase !== 'MEETING' || state.meeting.resolved) return;
+
+    if (turn < speakQueue.length) {
+      const speaker = speakQueue[turn++];
+      if (speaker.alive) {
+        const msg = await generateAIDialogue(speaker, turn === 1 && speaker.id === caller.id, victim, locationName);
+        addCharacterChat(speaker, msg);
+      }
+      aiSpeakTimeout = setTimeout(runNextAITurn, 2600 + Math.random() * 1200);
+    } else {
+      // After initial statements, AIs cast votes gradually
+      castAIVotesGradually();
+    }
+  };
+
+  aiSpeakTimeout = setTimeout(runNextAITurn, 900);
+
+  meetingInterval = setInterval(() => {
+    if (state.phase !== 'MEETING' || state.meeting.resolved) return;
+    state.meeting.timer--;
+    document.getElementById('meeting-timer').textContent = `残り ${state.meeting.timer}秒`;
+
+    if (state.meeting.timer <= 0) {
+      finalizeVotes();
+    }
+  }, 1000);
+}
+
+// Generate AI Dialogue (Supports Gemini 2.5 Flash API with automatic Standalone Rule-Based Fallback)
+async function generateAIDialogue(ai, isCallerOpening, victim, locationName) {
+  if (state.geminiKey) {
+    try {
+      document.getElementById('ai-thinking-indicator').style.display = 'inline';
+      const aliveNames = state.players.filter(p => p.alive).map(p => `${p.name}(${p.persona})`).join(', ');
+      const sightSummary = ai.sightLog.map(s => `${s.room}で${s.targetName}を目撃${s.visualClear ? '(バイタルスキャン確認済)' : ''}`).join(' / ') || '特になし';
+      const recentChat = state.meeting.logs.slice(-5).map(l => `${l.speaker}: ${l.text}`).join('\n');
+
+      const prompt = `あなたは地下シェルター人狼ゲーム『UNDERGROUND BETRAYAL』のキャラクターです。
+名前: ${ai.name}
+性格・口調: ${ai.persona} (${ai.style})
+あなたの本当の陣営: ${ai.role === 'impostor' ? '憑依者(人狼側・嘘をついて生き残れ)' : '生存者(人間側・憑依者を探せ)'}
+生存者一覧: ${aliveNames}
+あなたの視覚ログ: ${sightSummary}
+直近の会話ログ:
+${recentChat}
+
+指示: 上記の性格と口調を厳密に守り、1〜2文（60文字以内）で発言してください。ト書きや括弧書きの感情表現は不要でセリフのみ出力してください。`;
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 120, temperature: 0.85 }
+        })
+      });
+
+      document.getElementById('ai-thinking-indicator').style.display = 'none';
+      if (res.ok) {
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (reply) return reply.replace(/^["「]|["」]$/g, '');
+      }
+    } catch (e) {
+      document.getElementById('ai-thinking-indicator').style.display = 'none';
+    }
+  }
+
+  // Standalone Rule-Based AI Dialogue Fallback
+  return generateStandaloneDialogue(ai, isCallerOpening, victim, locationName);
+}
+
+function generateStandaloneDialogue(ai, isCallerOpening, victim, locationName) {
+  const p = ai.phrases;
+  const aliveOthers = state.players.filter(pl => pl.alive && pl.id !== ai.id);
+
+  if (isCallerOpening && victim) {
+    return p.report.replace('{loc}', locationName).replace('{victim}', victim.name);
+  }
+
+  // Find highest suspicion target
+  let topSuspect = aliveOthers[0];
+  let maxSus = -1;
+  aliveOthers.forEach(o => {
+    const s = ai.suspicion[o.id] || 20;
+    if (s > maxSus) { maxSus = s; topSuspect = o; }
+  });
+
+  if (ai.role === 'impostor') {
+    const safeTargets = aliveOthers.filter(o => o.role === 'survivor');
+    const frameTarget = safeTargets[Math.floor(Math.random() * safeTargets.length)] || topSuspect;
+    const fakeRoom = ROOMS[Math.floor(Math.random() * ROOMS.length)].name;
+    return p.impostorLie.replace('{loc}', fakeRoom).replace('{target}', frameTarget.name);
+  }
+
+  // Share sight log if available
+  if (ai.sightLog.length > 0 && Math.random() < 0.55) {
+    const entry = ai.sightLog[ai.sightLog.length - 1];
+    if (entry.visualClear) {
+      return `${entry.targetName}は医務室でバイタルスキャンをしていたのを見た。白で間違いない。`;
+    }
+    return p.sight.replace('{loc}', entry.room).replace('{target}', entry.targetName);
+  }
+
+  if (maxSus > 48 && topSuspect) {
+    return p.accuse.replace('{target}', topSuspect.name);
+  }
+
+  return p.skip;
+}
+
+function handleHumanChat(text) {
+  const me = getHuman();
+  if (!me.alive || !text.trim() || state.meeting.resolved) return;
+  addCharacterChat(me, text.trim());
+
+  // Influence AI suspicion based on human message
+  state.players.forEach(other => {
+    if (other.id === me.id || !other.alive) return;
+    if (text.includes(other.name)) {
+      const isAccuse = text.includes('怪しい') || text.includes('追放') || text.includes('憑依');
+      const isVouch = text.includes('一緒') || text.includes('白') || text.includes('信じ');
+      state.players.forEach(ai => {
+        if (!ai.isHuman && ai.alive && ai.id !== other.id) {
+          if (isAccuse) ai.suspicion[other.id] = (ai.suspicion[other.id] || 20) + 22;
+          if (isVouch) ai.suspicion[other.id] = Math.max(0, (ai.suspicion[other.id] || 20) - 20);
+        }
+      });
+    }
+  });
+}
+
+function castHumanVote(targetId) {
+  const me = getHuman();
+  if (!me.alive || state.meeting.myVote || state.meeting.resolved) return;
+  state.meeting.myVote = targetId;
+  state.meeting.votes[me.id] = targetId;
+  sfx.beep();
+  renderSuspectGrid();
+  checkAllVotesCast();
+}
+
+function castAIVotesGradually() {
+  const aliveAIs = state.players.filter(p => p.alive && !p.isHuman);
+  aliveAIs.forEach((ai, idx) => {
+    setTimeout(() => {
+      if (state.phase !== 'MEETING' || state.meeting.resolved || state.meeting.votes[ai.id]) return;
+
+      const aliveTargets = state.players.filter(p => p.alive && p.id !== ai.id);
+      let choice = 'SKIP';
+
+      if (ai.role === 'impostor') {
+        const survivors = aliveTargets.filter(p => p.role === 'survivor');
+        if (survivors.length > 0 && Math.random() < 0.8) {
+          choice = survivors[Math.floor(Math.random() * survivors.length)].id;
+        }
+      } else {
+        let bestId = 'SKIP';
+        let bestScore = 44;
+        aliveTargets.forEach(t => {
+          const score = (ai.suspicion[t.id] || 20) + Math.random() * 18;
+          if (score > bestScore && !t.visualClear) {
+            bestScore = score;
+            bestId = t.id;
+          }
+        });
+        choice = bestId;
+      }
+
+      state.meeting.votes[ai.id] = choice;
+      renderSuspectGrid();
+      checkAllVotesCast();
+    }, 600 + idx * 550);
+  });
+}
+
+function checkAllVotesCast() {
+  const aliveCount = state.players.filter(p => p.alive).length;
+  if (Object.keys(state.meeting.votes).length >= aliveCount) {
+    setTimeout(finalizeVotes, 900);
+  }
+}
+
+function finalizeVotes() {
+  if (state.meeting.resolved) return;
+  state.meeting.resolved = true;
+  clearInterval(meetingInterval);
+  clearTimeout(aiSpeakTimeout);
+  renderSuspectGrid();
+
+  // Tally votes
+  const tally = { SKIP: 0 };
+  state.players.forEach(p => { if (p.alive) tally[p.id] = 0; });
+
+  Object.values(state.meeting.votes).forEach(targetId => {
+    if (tally[targetId] !== undefined) tally[targetId]++;
+  });
+
+  let maxVotes = 0;
+  let topCandidates = [];
+  Object.entries(tally).forEach(([id, count]) => {
+    if (count > maxVotes) {
+      maxVotes = count;
+      topCandidates = [id];
+    } else if (count === maxVotes && count > 0) {
+      topCandidates.push(id);
+    }
+  });
+
+  setTimeout(() => {
+    let ejectedPlayer = null;
+    if (topCandidates.length === 1 && topCandidates[0] !== 'SKIP') {
+      ejectedPlayer = state.players.find(p => p.id === topCandidates[0]);
+      if (ejectedPlayer) ejectedPlayer.alive = false;
+    }
+    showEjectionCutscene(ejectedPlayer);
+  }, 1400);
+}
+
+// -------------------- 13. EJECTION CUTSCENE & WIN CONDITIONS --------------------
+function showEjectionCutscene(ejectedPlayer) {
+  state.phase = 'CUTSCENE';
+  sfx.eject();
+  switchScreen('cutscene-screen');
+
+  const titleEl = document.getElementById('cutscene-title');
+  const bodyEl = document.getElementById('cutscene-body');
+  const rosterEl = document.getElementById('cutscene-roster');
+  const nextBtn = document.getElementById('btn-cutscene-next');
+  rosterEl.style.display = 'none';
+
+  const remImpostors = state.players.filter(p => p.alive && p.role === 'impostor').length;
+
+  if (!ejectedPlayer) {
+    titleEl.textContent = '追放見送り (NO EJECTION)';
+    titleEl.style.color = 'var(--warn-amber)';
+    bodyEl.innerHTML = `投票が割れた、またはスキップが多数となったため誰も追放されなかった。<br><br>残存する憑依者：あと <strong style="color:var(--alert-red);">${remImpostors}</strong> 体`;
+  } else {
+    const wasImp = ejectedPlayer.role === 'impostor';
+    titleEl.textContent = `${ejectedPlayer.name} は隔離区画へ追放された`;
+    titleEl.style.color = wasImp ? 'var(--neon-green)' : 'var(--alert-red)';
+    bodyEl.innerHTML = `
+      <div style="font-size:18px; margin-bottom:10px;">
+        ${ejectedPlayer.name} は <strong style="color:${wasImp ? 'var(--alert-red)' : 'var(--cyan-holo)'};">
+          ${wasImp ? '【憑依者 (IMPOSTOR)】だった！' : '【憑依者】ではなかった…'}
+        </strong>
+      </div>
+      残存する憑依者：あと <strong style="color:var(--alert-red);">${remImpostors}</strong> 体
+    `;
+  }
+
+  nextBtn.textContent = '調査を再開する';
+  nextBtn.onclick = () => {
+    if (!checkWinConditions()) {
+      state.phase = 'PLAYING';
+      state.killCooldown = 15;
+      state.meetingCooldown = 30;
+      switchScreen('game-screen');
+    }
+  };
+}
+
+function checkWinConditions() {
+  const aliveSurvivors = state.players.filter(p => p.alive && p.role === 'survivor').length;
+  const aliveImpostors = state.players.filter(p => p.alive && p.role === 'impostor').length;
+
+  if (aliveImpostors === 0) {
+    endGame('survivor', 'すべての憑依者を追放し、地下シェルター第9区画の安全が確保された！');
+    return true;
+  }
+  if (aliveImpostors >= aliveSurvivors) {
+    endGame('impostor', '憑依者が生存者の数を制圧し、シェルターは闇の支配下に落ちた…！');
+    return true;
+  }
+  return false;
+}
+
+function endGame(winnerRole, reasonText) {
+  state.phase = 'GAMEOVER';
+  clearInterval(meetingInterval);
+  clearTimeout(aiSpeakTimeout);
+  closeTaskModal();
+  closeSecurityCam();
+  switchScreen('cutscene-screen');
+
+  const me = getHuman();
+  const isVictory = me.role === winnerRole;
+  if (isVictory) sfx.taskComplete();
+  else sfx.kill();
+
+  const titleEl = document.getElementById('cutscene-title');
+  const bodyEl = document.getElementById('cutscene-body');
+  const rosterEl = document.getElementById('cutscene-roster');
+  const nextBtn = document.getElementById('btn-cutscene-next');
+
+  titleEl.textContent = isVictory ? '★ VICTORY - 作戦成功 ★' : '† DEFEAT - 作戦失敗 †';
+  titleEl.style.color = isVictory ? 'var(--neon-green)' : 'var(--alert-red)';
+
+  bodyEl.innerHTML = `
+    <div style="color:${winnerRole === 'survivor' ? 'var(--cyan-holo)' : 'var(--alert-red)'}; font-weight:bold; margin-bottom:6px;">
+      勝者陣営：【${winnerRole === 'survivor' ? '生存者 (SURVIVOR)' : '憑依者 (IMPOSTOR)'}】
+    </div>
+    <div>${reasonText}</div>
+  `;
+
+  rosterEl.style.display = 'block';
+  rosterEl.innerHTML = `<div style="color:var(--neon-green); margin-bottom:6px;">▼ 全参加者の正体一覧</div>` +
+    state.players.map(p => `
+      <div style="display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px solid #18261e;">
+        <span><strong style="color:${p.color};">${p.name}</strong> (${p.persona})</span>
+        <span style="color:${p.role === 'impostor' ? 'var(--alert-red)' : 'var(--cyan-holo)'};">
+          ${p.role === 'impostor' ? '憑依者' : '生存者'} / ${p.alive ? '生存' : '死亡'}
+        </span>
+      </div>
+    `).join('');
+
+  nextBtn.textContent = 'タイトル画面へ戻る (もう一度プレイ)';
+  nextBtn.onclick = () => {
+    state.phase = 'TITLE';
+    switchScreen('title-screen');
+  };
+}
+
+function switchScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+}
+
+// -------------------- 14. INPUT BINDINGS (KEYBOARD + TOUCH JOYSTICK + UI EVENTS) --------------------
+window.addEventListener('keydown', e => {
+  state.keys[e.code] = true;
+  if (state.phase === 'PLAYING') {
+    if (e.code === 'KeyE' || e.code === 'Space') handleUseAction();
+    if (e.code === 'KeyR') handleReportAction();
+    if (e.code === 'KeyQ') handleKillAction();
+    if (e.code === 'KeyV') handleVentAction();
+    if (e.code === 'KeyF' && getHuman().role === 'impostor' && !state.sabotage && state.sabotageCooldown <= 0) {
+      document.getElementById('modal-sabotage').classList.add('active');
+    }
+    if (e.code === 'KeyM') toggleMinimap();
+    if (state.cameraActive && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) cycleSecurityCam();
+  }
+});
+
+window.addEventListener('keyup', e => {
+  state.keys[e.code] = false;
+});
+
+// Touch Virtual Joystick
+const joyZone = document.getElementById('joystick-zone');
+const joyBase = document.getElementById('joystick-base');
+const joyStick = document.getElementById('joystick-stick');
+let joyTouchId = null;
+let joyOrigin = { x: 0, y: 0 };
+
+joyZone.addEventListener('touchstart', e => {
+  if (joyTouchId !== null) return;
+  const t = e.changedTouches[0];
+  joyTouchId = t.identifier;
+  joyOrigin = { x: t.clientX, y: t.clientY };
+  joyBase.style.left = `${t.clientX}px`;
+  joyBase.style.top = `${t.clientY}px`;
+  joyBase.style.display = 'block';
+  joyStick.style.transform = 'translate(-50%, -50%)';
+}, { passive: true });
+
+joyZone.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) {
+      const dx = t.clientX - joyOrigin.x;
+      const dy = t.clientY - joyOrigin.y;
+      const maxR = 42;
+      const distR = Math.min(maxR, Math.hypot(dx, dy));
+      const angle = Math.atan2(dy, dx);
+      const sx = Math.cos(angle) * distR;
+      const sy = Math.sin(angle) * distR;
+      joyStick.style.transform = `translate(calc(-50% + ${sx}px), calc(-50% + ${sy}px))`;
+      state.joyVec = distR > 6 ? { x: sx / maxR, y: sy / maxR } : { x: 0, y: 0 };
+    }
+  }
+}, { passive: true });
+
+const resetJoy = e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) {
+      joyTouchId = null;
+      joyBase.style.display = 'none';
+      state.joyVec = { x: 0, y: 0 };
+    }
+  }
+};
+joyZone.addEventListener('touchend', resetJoy);
+joyZone.addEventListener('touchcancel', resetJoy);
+
+// UI Button Event Listeners
+document.getElementById('btn-start-game').onclick = startNewMatch;
+document.getElementById('btn-act-use').onclick = handleUseAction;
+document.getElementById('btn-act-report').onclick = handleReportAction;
+document.getElementById('btn-act-kill').onclick = handleKillAction;
+document.getElementById('btn-act-vent').onclick = handleVentAction;
+
+document.getElementById('btn-act-sabotage').onclick = () => {
+  if (!state.sabotage && state.sabotageCooldown <= 0) {
+    document.getElementById('modal-sabotage').classList.add('active');
+  }
+};
+document.getElementById('btn-close-sabotage').onclick = () => {
+  document.getElementById('modal-sabotage').classList.remove('active');
+};
+document.getElementById('btn-sab-blackout').onclick = () => triggerSabotage('blackout');
+document.getElementById('btn-sab-meltdown').onclick = () => triggerSabotage('meltdown');
+
+function toggleMinimap() {
+  const modal = document.getElementById('modal-map');
+  const active = modal.classList.toggle('active');
+  if (active) renderMinimap();
+}
+document.getElementById('btn-toggle-map').onclick = toggleMinimap;
+document.getElementById('btn-close-map').onclick = toggleMinimap;
+
+// Mute Buttons
+const handleMuteToggle = () => {
+  const m = sfx.toggleMute();
+  document.getElementById('btn-mute-title').textContent = m ? '🔇 音声OFF' : '🔊 音声ON';
+  document.getElementById('btn-mute-hud').textContent = m ? '🔇' : '🔊';
+};
+document.getElementById('btn-mute-title').onclick = handleMuteToggle;
+document.getElementById('btn-mute-hud').onclick = handleMuteToggle;
+
+// API Modal
+document.getElementById('btn-open-api').onclick = () => {
+  document.getElementById('input-api-key').value = state.geminiKey;
+  document.getElementById('modal-api').classList.add('active');
+};
+document.getElementById('btn-save-api').onclick = () => {
+  state.geminiKey = document.getElementById('input-api-key').value.trim();
+  if (state.geminiKey) localStorage.setItem('ub_gemini_api_key', state.geminiKey);
+  else localStorage.removeItem('ub_gemini_api_key');
+  updateApiStatusLabel();
+  document.getElementById('modal-api').classList.remove('active');
+  showToast(state.geminiKey ? 'Gemini APIキーを保存しました' : 'スタンドアロンAIモードに設定しました');
+};
+document.getElementById('btn-clear-api').onclick = () => {
+  state.geminiKey = '';
+  document.getElementById('input-api-key').value = '';
+  localStorage.removeItem('ub_gemini_api_key');
+  updateApiStatusLabel();
+  showToast('APIキーを削除しました');
+};
+
+// Meeting Chat & Quick Chat
+document.getElementById('btn-send-chat').onclick = () => {
+  const inp = document.getElementById('chat-input');
+  handleHumanChat(inp.value);
+  inp.value = '';
+};
+document.getElementById('chat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    handleHumanChat(e.target.value);
+    e.target.value = '';
+  }
+});
+
+document.querySelectorAll('.quick-btn').forEach(btn => {
+  btn.onclick = () => {
+    const targetId = document.getElementById('qc-target').value;
+    const target = state.players.find(p => p.id === targetId);
+    const tName = target ? target.name : '';
+    const type = btn.dataset.qc;
+    if (type === 'suspect') handleHumanChat(`${tName}の動きが一番怪しいと思います！`);
+    else if (type === 'where') handleHumanChat(`${tName}はさっきどこにいましたか？`);
+    else if (type === 'vouch') handleHumanChat(`私は${tName}と一緒に行動していました。白だと思います。`);
+    else if (type === 'skip') handleHumanChat(`まだ判断材料が足りないので、今回はスキップしませんか？`);
+  };
+});
+
+document.getElementById('btn-skip-vote').onclick = () => castHumanVote('SKIP');
+
+// Boot
+window.onload = () => {
+  updateApiStatusLabel();
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
