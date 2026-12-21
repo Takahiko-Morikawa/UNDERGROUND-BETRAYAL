@@ -38,18 +38,7 @@
     overflow: hidden;
   }
 
-  /* CRT Scanline & Vignette Effect */
-  .crt-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 9999;
-    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
-                radial-gradient(circle, rgba(0,0,0,0) 65%, rgba(0,0,0,0.65) 100%);
-    background-size: 100% 3px, 100% 100%;
-  }
-
-  /* Retro Megaten-style Double Border Window */
+  /* Retro Megaten-style Double Border Window + Cat-Ear Accents */
   .retro-window {
     background-color: rgba(10, 14, 12, 0.95);
     border: 2px solid var(--neon-green);
@@ -58,9 +47,37 @@
     position: relative;
   }
 
+  .retro-window::before,
+  .retro-window::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    width: 18px;
+    height: 14px;
+    background: rgba(10, 14, 12, 0.96);
+    border-top: 2px solid var(--neon-green);
+    pointer-events: none;
+  }
+  .retro-window::before {
+    left: 14px;
+    border-left: 2px solid var(--neon-green);
+    border-right: 1px solid var(--neon-green-dim);
+    clip-path: polygon(0 100%, 45% 0, 100% 100%);
+  }
+  .retro-window::after {
+    right: 14px;
+    border-right: 2px solid var(--neon-green);
+    border-left: 1px solid var(--neon-green-dim);
+    clip-path: polygon(0 100%, 55% 0, 100% 100%);
+  }
+
   .retro-window.alert-mode {
     border-color: var(--alert-red);
     box-shadow: inset 0 0 0 2px #0a0e0c, inset 0 0 0 4px #881111, 0 0 20px rgba(255, 42, 42, 0.4);
+  }
+  .retro-window.alert-mode::before,
+  .retro-window.alert-mode::after {
+    border-color: var(--alert-red);
   }
 
   .retro-btn {
@@ -274,6 +291,27 @@
     top: 50%;
     transform: translate(-50%, -50%);
   }
+  /* Tiny cat ears on joystick knob */
+  #joystick-stick::before,
+  #joystick-stick::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    width: 10px;
+    height: 10px;
+    background: rgba(0, 255, 102, 0.45);
+    border-top: 2px solid var(--neon-green);
+  }
+  #joystick-stick::before {
+    left: 4px;
+    border-left: 2px solid var(--neon-green);
+    clip-path: polygon(0 100%, 40% 0, 100% 100%);
+  }
+  #joystick-stick::after {
+    right: 4px;
+    border-right: 2px solid var(--neon-green);
+    clip-path: polygon(0 100%, 60% 0, 100% 100%);
+  }
 
   #action-pad {
     position: fixed;
@@ -281,7 +319,7 @@
     bottom: 12px;
     display: grid;
     grid-template-columns: repeat(2, minmax(84px, 102px));
-    gap: 8px;
+    gap: 10px 8px;
     z-index: 20;
   }
 
@@ -291,7 +329,30 @@
     flex-direction: column;
     padding: 4px;
     line-height: 1.15;
-    border-radius: 4px;
+    border-radius: 6px;
+    position: relative;
+  }
+  /* Subtle cat-ear accents on action buttons */
+  .action-btn::before,
+  .action-btn::after {
+    content: "";
+    position: absolute;
+    top: -7px;
+    width: 11px;
+    height: 8px;
+    background: inherit;
+    border-top: 2px solid currentColor;
+    pointer-events: none;
+  }
+  .action-btn::before {
+    left: 8px;
+    border-left: 2px solid currentColor;
+    clip-path: polygon(0 100%, 45% 0, 100% 100%);
+  }
+  .action-btn::after {
+    right: 8px;
+    border-right: 2px solid currentColor;
+    clip-path: polygon(0 100%, 55% 0, 100% 100%);
   }
 
   .action-btn span.key-hint {
@@ -443,6 +504,9 @@
     padding: 6px 8px;
     font-size: 14px;
     outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: auto;
   }
 
   /* Toast Notification */
@@ -2053,7 +2117,7 @@ function renderGame() {
   });
 
   // 2. Draw Security Cameras on Map (Blink red when active)
-  SECURITY_CAMERAS.forEach((cam, idx) => {
+  SECURITY_CAMERAS.forEach((cam) => {
     ctx.fillStyle = '#222b33';
     ctx.fillRect(cam.x - 10, cam.y - 10, 20, 14);
     if (state.cameraActive && Math.floor(performance.now() / 350) % 2 === 0) {
@@ -2110,7 +2174,7 @@ function renderGame() {
     ctx.restore();
   });
 
-  // 4. Draw Dead Bodies
+  // 4. Draw Dead Bodies (Cat Silhouette)
   state.bodies.forEach(b => {
     ctx.save();
     ctx.translate(b.x, b.y);
@@ -2119,19 +2183,34 @@ function renderGame() {
     ctx.beginPath();
     ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Fallen character body
+    // Fallen cat-suited body
     ctx.fillStyle = b.color;
     ctx.fillRect(-16, -6, 24, 14);
+    // Tiny pointed cat ear on fallen body
+    ctx.beginPath();
+    ctx.moveTo(-14, -6);
+    ctx.lineTo(-10, -14);
+    ctx.lineTo(-5, -6);
+    ctx.closePath();
+    ctx.fill();
+    // Bone protrusion
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(6, -4, 6, 8); // Bone protrusion
+    ctx.fillRect(6, -4, 6, 8);
+    // Limp tail
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-16, 4);
+    ctx.quadraticCurveTo(-24, 10, -28, 4);
+    ctx.stroke();
     ctx.fillStyle = '#ff6666';
     ctx.font = '12px "DotGothic16", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`† ${b.name}`, 0, -14);
+    ctx.fillText(`† ${b.name}`, 0, -16);
     ctx.restore();
   });
 
-  // 5. Draw Players (2-head-tall pixel-art style sprites)
+  // 5. Draw Players (2-head-tall retro cat-ear sprites)
   state.players.forEach(p => {
     if (!p.alive && !me.isHuman) return;
     if (!p.alive && p.id !== me.id && me.alive) return; // Alive players can't see ghosts
@@ -2146,13 +2225,13 @@ function renderGame() {
     if (p.scanningTimer > 0) {
       ctx.strokeStyle = '#00e5ff';
       ctx.lineWidth = 2;
-      const scanY = -24 + ((performance.now() / 8) % 44);
+      const scanY = -28 + ((performance.now() / 8) % 48);
       ctx.beginPath();
       ctx.moveTo(-22, scanY);
       ctx.lineTo(22, scanY);
       ctx.stroke();
       ctx.fillStyle = 'rgba(0, 229, 255, 0.16)';
-      ctx.fillRect(-20, -24, 40, 44);
+      ctx.fillRect(-20, -28, 40, 48);
     }
 
     const bob = Math.abs(Math.sin(p.walkFrame)) * 4;
@@ -2162,9 +2241,40 @@ function renderGame() {
     ctx.ellipse(0, 18, 14, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Backpack
-    ctx.fillStyle = p.color;
-    ctx.fillRect(p.facing > 0 ? -15 : 8, -8 - bob, 7, 18);
+    // Gently swaying Cat Tail (replaces backpack)
+    const tailWag = Math.sin(performance.now() / 220 + p.walkFrame * 0.5) * 6;
+    const tailDir = -p.facing;
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tailDir * 9, 4 - bob);
+    ctx.quadraticCurveTo(tailDir * 19, -2 - bob + tailWag * 0.4, tailDir * 22, -12 - bob + tailWag);
+    ctx.stroke();
+
+    // Cat Ears (pointed triangles on top of head with darker inner ear)
+    const drawEar = (xBase, xTip, xInner) => {
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#050806';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xBase, -17 - bob);
+      ctx.lineTo(xTip, -28 - bob);
+      ctx.lineTo(xInner, -17 - bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Inner ear
+      ctx.fillStyle = 'rgba(15, 10, 18, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo((xBase + xTip) / 2, -18 - bob);
+      ctx.lineTo(xTip, -24 - bob);
+      ctx.lineTo((xInner + xTip) / 2, -18 - bob);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawEar(-11, -11, -3);
+    drawEar(3, 11, 11);
 
     // Body & Head (2-head-tall chibi proportions)
     ctx.fillStyle = p.color;
@@ -2180,16 +2290,30 @@ function renderGame() {
       ctx.fillRect(2, 10 - bob, 7, 8 - legOffset);
     }
 
-    // Visor
+    // Cat-like Visor & Eyes
+    const vx = p.facing > 0 ? -1 : -10;
+    ctx.fillStyle = '#0f1713';
+    ctx.fillRect(vx, -13 - bob, 11, 7);
     ctx.fillStyle = p.visor;
-    ctx.fillRect(p.facing > 0 ? -1 : -10, -13 - bob, 11, 7);
+    ctx.fillRect(vx + 1, -11 - bob, 3, 3);
+    ctx.fillRect(vx + 7, -11 - bob, 3, 3);
+
+    // Tiny Whisker Marks
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1;
+    const wx = p.facing > 0 ? 10 : -10;
+    const wd = p.facing > 0 ? 5 : -5;
+    ctx.beginPath();
+    ctx.moveTo(wx, -8 - bob); ctx.lineTo(wx + wd, -9 - bob);
+    ctx.moveTo(wx, -6 - bob); ctx.lineTo(wx + wd, -5 - bob);
+    ctx.stroke();
 
     // Name Tag (Impostors see fellow Impostor names in Red)
     const isKnownImpostor = me.role === 'impostor' && p.role === 'impostor';
     ctx.fillStyle = isKnownImpostor ? '#ff2a2a' : (p.visualClear ? '#00e5ff' : '#e0f7e9');
     ctx.font = 'bold 13px "DotGothic16", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(p.name, 0, -25 - bob);
+    ctx.fillText(p.name, 0, -34 - bob);
 
     ctx.restore();
   });
